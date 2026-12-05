@@ -11,6 +11,7 @@ import com.pharmaroute.data.StartMode
 import com.pharmaroute.data.Stop
 import com.pharmaroute.data.StopStatus
 import com.pharmaroute.platform.MapsLauncher
+import com.pharmaroute.route.Geo
 import com.pharmaroute.route.OptimizeRequest
 import com.pharmaroute.route.Pin
 import com.pharmaroute.route.Priority
@@ -55,6 +56,8 @@ data class RouteUiState(
         get() = pending.sumOf { it.legDistanceMeters ?: 0 } + if (settings.returnToPharmacy) meta.returnLegMeters ?: 0 else 0
     val hasEstimate: Boolean get() = meta.lastOptimizedAt != null && pending.any { it.legDistanceMeters != null }
 }
+
+private const val FAR_START_KM = 150.0
 
 private data class LocalState(val optimizing: Boolean = false, val syncing: Boolean = false, val arrivalId: String? = null)
 
@@ -122,6 +125,12 @@ class RouteViewModel(private val container: AppContainer, private val appContext
                         append(if (plan.offline) "Optimized offline (straight-line estimate): $summary" else "Route optimized: $summary")
                         if (plan.offline && plan.fallbackReason != null && plan.fallbackReason != "No API key") append(". ${plan.fallbackReason}")
                         if (unlocated > 0) append(". $unlocated stop(s) without a map location were put at the end.")
+                        // A stale or wrong GPS fix makes the first leg absurd: say so.
+                        val nearestKm = pending.filter { it.hasLocation }
+                            .minOfOrNull { Geo.haversineMeters(origin, LatLng(it.lat!!, it.lng!!)) }?.div(1000)
+                        if (nearestKm != null && nearestKm > FAR_START_KM) {
+                            append(". Your start point is ${nearestKm.toInt()} km from the nearest stop: check GPS, or start from the pharmacy (Settings).")
+                        }
                     },
                 )
             } finally {

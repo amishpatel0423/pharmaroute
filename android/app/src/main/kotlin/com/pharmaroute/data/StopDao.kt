@@ -29,6 +29,9 @@ interface StopDao {
     @Query("UPDATE stops SET sequence = sequence + 1 WHERE status = 'PENDING' AND sequence >= :from")
     suspend fun shiftPendingFrom(from: Int)
 
+    @Query("SELECT COUNT(*) FROM stops WHERE status = 'PENDING' AND sequence = :sequence")
+    suspend fun pendingAt(sequence: Int): Int
+
     @Query("SELECT MAX(sequence) FROM stops")
     suspend fun maxSequence(): Int?
 

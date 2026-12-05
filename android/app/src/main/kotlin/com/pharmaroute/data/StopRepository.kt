@@ -146,7 +146,8 @@ class StopRepository(
         val stop = dao.stop(id) ?: return
         if (stop.status == StopStatus.PENDING) return
         val restored = db.withTransaction {
-            stop.sequence?.let { dao.shiftPendingFrom(it) }
+            // Make room only if another pending stop took this slot (e.g. after a manual reorder).
+            stop.sequence?.let { if (dao.pendingAt(it) > 0) dao.shiftPendingFrom(it) }
             val r = stop.copy(status = StopStatus.PENDING, completedAt = null, failReason = null, signaturePath = null)
             dao.upsert(r)
             r
