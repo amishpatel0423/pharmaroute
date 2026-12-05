@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map pin with a cross, on the 108dp adaptive-icon canvas (safe zone is the centre 66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28c-11,0 -20,9 -20,20c0,15 20,33 20,33s20,-18 20,-33c0,-11 -9,-20 -20,-20z" />
+    <path
+        android:fillColor="#0B6E5F"
+        android:pathData="M51,38h6v7h7v6h-7v7h-6v-7h-7v-6h7z" />
+</vector>
