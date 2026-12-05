@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+.kotlin/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.idea/
+.DS_Store
+build/
+/android/captures
+.externalNativeBuild
+.cxx
+# bot
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+bot/data/
+*.db

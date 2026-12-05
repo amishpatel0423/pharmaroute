@@ -1,0 +1,9 @@
+{
+  "routes": [
+    {
+      "legs": [ { "distanceMeters": 8123, "duration": "611s" } ],
+      "distanceMeters": 8123,
+      "duration": "611s"
+    }
+  ]
+}

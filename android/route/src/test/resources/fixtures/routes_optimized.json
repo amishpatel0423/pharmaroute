@@ -1,0 +1,15 @@
+{
+  "routes": [
+    {
+      "legs": [
+        { "distanceMeters": 2100, "duration": "300s" },
+        { "distanceMeters": 3400, "duration": "420s" },
+        { "distanceMeters": 1500, "duration": "240s" },
+        { "distanceMeters": 5000, "duration": "600s" }
+      ],
+      "distanceMeters": 12000,
+      "duration": "1560s",
+      "optimizedIntermediateWaypointIndex": [2, 0, 1]
+    }
+  ]
+}
