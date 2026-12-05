@@ -1,0 +1,13 @@
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      DB_PATH: /app/data/pharmaroute.db
+    volumes:
+      - ./data:/app/data
+    ports:
+      # Bound to localhost: expose it to the phone through HTTPS (Cloudflare Tunnel, Tailscale Funnel
+      # or a reverse proxy), never as plain HTTP on the internet.
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
