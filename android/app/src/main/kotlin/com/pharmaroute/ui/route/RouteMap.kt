@@ -45,6 +45,7 @@ import com.google.maps.android.PolyUtil
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.Polyline
@@ -100,6 +101,7 @@ fun RouteMap(
     model: MapModel,
     cameraState: CameraPositionState,
     darkTheme: Boolean,
+    satellite: Boolean,
     reduceMotion: Boolean,
     myLocationEnabled: Boolean,
     contentPadding: PaddingValues,
@@ -116,7 +118,13 @@ fun RouteMap(
     GoogleMap(
         modifier = modifier,
         cameraPositionState = cameraState,
-        properties = MapProperties(isMyLocationEnabled = myLocationEnabled, mapStyleOptions = style, isBuildingEnabled = false),
+        // Satellite uses the hybrid type so street names stay readable; the custom style only fits the plain map.
+        properties = MapProperties(
+            isMyLocationEnabled = myLocationEnabled,
+            mapType = if (satellite) MapType.HYBRID else MapType.NORMAL,
+            mapStyleOptions = if (satellite) null else style,
+            isBuildingEnabled = false,
+        ),
         uiSettings = MapUiSettings(
             compassEnabled = false,
             mapToolbarEnabled = false,

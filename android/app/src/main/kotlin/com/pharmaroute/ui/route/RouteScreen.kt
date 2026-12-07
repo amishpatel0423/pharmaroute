@@ -43,9 +43,11 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Satellite
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Warning
@@ -207,6 +209,9 @@ fun RouteScreen(
     var askLocation by remember { mutableStateOf(false) }
     var hasLocation by remember { mutableStateOf(vm.hasLocationPermission()) }
     var mapLoaded by remember { mutableStateOf(false) }
+    // Map / satellite choice is remembered between launches.
+    val mapPrefs = remember { context.getSharedPreferences("map", android.content.Context.MODE_PRIVATE) }
+    var satellite by remember { mutableStateOf(mapPrefs.getBoolean("satellite", false)) }
 
     val cameraState = rememberCameraPositionState()
     val fitPaddingPx = with(density) { 48.dp.roundToPx() }
@@ -326,6 +331,7 @@ fun RouteScreen(
                 model = model,
                 cameraState = cameraState,
                 darkTheme = dark,
+                satellite = satellite,
                 reduceMotion = reduceMotion,
                 myLocationEnabled = hasLocation,
                 contentPadding = PaddingValues(top = mapTopPadding, bottom = mapBottomPadding),
@@ -406,12 +412,20 @@ fun RouteScreen(
         // --- Map buttons on the right, riding above the sheet ---
         if (hasMapKey) {
             val buttonsBottom = sheetTopPx - with(density) { Spacing.m.toPx() }
-            val buttonsTop = buttonsBottom - with(density) { (44.dp * 2 + Spacing.s).toPx() }
+            val buttonsTop = buttonsBottom - with(density) { (44.dp * 3 + Spacing.s * 2).toPx() }
             if (buttonsTop > fullTopPx + with(density) { (headerHeight + 48.dp).toPx() }) {
                 Column(
                     Modifier.align(Alignment.TopEnd).offset { IntOffset(0, buttonsTop.roundToInt()) }.padding(end = Spacing.m),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s),
                 ) {
+                    MapButton(
+                        if (satellite) Icons.Rounded.Map else Icons.Rounded.Satellite,
+                        if (satellite) "Show map view" else "Show satellite view",
+                    ) {
+                        haptics.tick()
+                        satellite = !satellite
+                        mapPrefs.edit().putBoolean("satellite", satellite).apply()
+                    }
                     MapButton(Icons.Rounded.MyLocation, "My location") {
                         if (vm.hasLocationPermission()) {
                             hasLocation = true
