@@ -149,7 +149,7 @@ All commands require the `STAFF_ROLE` role.
 
 ## 4. Using the app
 
-- **Add stop**: type an address, tap the search icon, and confirm the address the map found. You can also set: a label, phone, notes, Emergency, First/Last, Signature, Fridge, and a payment to collect.
+- **Add stop**: start typing an address and pick it from the suggestions that appear below, as in Google Maps. (Offline, or if nothing matches, tap the search icon and confirm the address the map found.) The pharmacy address in Settings has the same suggestions. You can also set: a label, phone, notes, Emergency, First/Last, Signature, Fridge, and a payment to collect.
 - **Bulk add**: paste one address per line. Lines that can't be found are shown so you can fix them.
 - **Optimize**: orders the pending stops from where you are now. **Start / Next stop** opens Google Maps turn-by-turn to the next stop.
 - **Route map**: the route tab is a full-screen map with a sheet you drag between three heights: peek, half and full.
@@ -164,7 +164,8 @@ All commands require the `STAFF_ROLE` role.
 - **Done** shows **Delivered #3 · UNDO** for 8 seconds. Every delivered or failed stop also has **Undo** in the **Completed** section, which puts the stop back in the same position. Failed stops have **Retry**, which moves them to the end.
 - Stops that need a signature open a signature pad first. Stops with a payment ask you to confirm you collected it.
 - **Day summary** (chart icon): delivered, failed, distance, payments, start/end time, and **Export CSV**.
-- **Settings → Clear day** wipes the day's stops, signatures and event log.
+- **Settings → Clear day** wipes the day's stops, signatures and event log. Delivered and failed stops are kept under **Summary → Past days**.
+- **Sign in with Google** (Settings → Account, optional): backs up your delivery history and settings to a hidden app folder in your own Google Drive, automatically a couple of minutes after each change. Sign in on a new phone to get your history back. The backup never contains keys, phone numbers, notes or signatures.
 
 Everything is stored in a local database, so closing the app or a phone restart loses nothing.
 
@@ -190,9 +191,9 @@ Deliveries involve patient health information (Alberta *Health Information Act*)
 
 - **Discord sees labels only.** The bot validates every label: a bag number, stop number or initials pass, while anything that looks like a name or an address is refused. Events from the app with any field besides `stopId, type, at, label, reason, progress` are rejected. A label that fails the check is posted as "a stop". Failure reasons go to Discord as a fixed code (e.g. "no answer"); the free text for "Other" stays on the phone.
 - **The bot forgets addresses.** Once the phone imports a stop, the bot erases its address and notes from its database. Slash-command replies that could show stop details are visible only to the person who ran the command.
-- **Data stays on the phone.** There is no cloud sync. Android backup and device-to-device transfer are disabled for app data. **Clear day** deletes stops, signatures and events.
+- **Data stays on the phone** unless you sign in with Google, which backs up delivery history (addresses, labels, statuses, times) and settings to your own Drive's hidden app folder (`drive.appdata` only; see [PRIVACY.md](PRIVACY.md)). There is no PharmaRoute server. Android backup and device-to-device transfer are disabled for app data. **Clear day** deletes stops, signatures and events.
 - **Secrets** (Maps key, bot token) are kept in EncryptedSharedPreferences and are never in source code. The bot's `.env` is git-ignored.
-- **Restrict the Maps key** to the Routes API and to the app's package + SHA-1, and set a budget alert and a daily quota (section 2).
+- **Restrict the Maps key** to the Routes API, Maps SDK for Android and Places API (New), and to the app's package + SHA-1, and set a budget alert and a daily quota (section 2).
 - **Be aware:** an address typed into `/add` passes through Discord's servers as command data, even though it is not posted in the channel. If your privacy officer doesn't accept that, have staff enter addresses in the app and use Discord only for status.
 - The CSV export contains addresses. Share it only through approved channels.
 

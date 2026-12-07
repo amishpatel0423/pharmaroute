@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,6 +77,22 @@ fun EditStopScreen(vm: EditStopViewModel, onDone: () -> Unit) {
                             }
                         },
                     )
+                    if (s.confirmed == null && s.suggestions.isNotEmpty()) {
+                        s.suggestions.forEach { sug ->
+                            RowDivider()
+                            GroupRow(
+                                sug.main,
+                                subtitle = sug.secondary.ifBlank { null },
+                                leading = { Icon(Icons.Rounded.Place, contentDescription = null, tint = PRColors.TextSecondary, modifier = Modifier.size(22.dp)) },
+                                onClick = { vm.pick(sug) },
+                            )
+                        }
+                        Text(
+                            "Powered by Google",
+                            style = PRType.Caption,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
+                        )
+                    }
                     s.confirmed?.let { c ->
                         RowDivider()
                         StatusLine(ok = true, text = "Found: ${c.address}")

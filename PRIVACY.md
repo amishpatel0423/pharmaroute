@@ -22,7 +22,7 @@ To delete the backup: in Google Drive on the web, open **Settings → Manage app
 
 ## Google Maps
 
-To plan routes, the app sends the coordinates of your start point and stops to Google's Routes API. The map on the route screen is provided by Google Maps. Turn-by-turn navigation opens in the Google Maps app. Google's privacy policy applies to these services: https://policies.google.com/privacy
+To plan routes, the app sends the coordinates of your start point and stops to Google's Routes API. While you type an address, the text you have typed is sent to Google's Places API to suggest matching addresses. The map on the route screen is provided by Google Maps. Turn-by-turn navigation opens in the Google Maps app. Google's privacy policy applies to these services: https://policies.google.com/privacy
 
 ## Discord (optional, set up by your pharmacy)
 

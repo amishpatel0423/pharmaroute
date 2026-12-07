@@ -27,7 +27,7 @@ val localProps = Properties().apply {
 fun localProp(name: String): String? = localProps.getProperty(name)?.trim()?.takeIf { it.isNotBlank() }
 
 /** The PharmaRoute project's OAuth Web client ID. Set once the Google Cloud project exists. */
-val DEFAULT_WEB_CLIENT_ID = ""
+val DEFAULT_WEB_CLIENT_ID = "973436964936-cnjknegmiufj0ljg8cdrupraqlc7i54h.apps.googleusercontent.com"
 
 android {
     namespace = "com.pharmaroute"
@@ -42,8 +42,8 @@ android {
         applicationId = "com.pharmaroute"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
         // Google sign-in: the OAuth *Web* client ID (not a secret; it identifies the app to Google).
         // Override with GOOGLE_WEB_CLIENT_ID in local.properties. Blank disables sign-in and Drive backup.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${localProp("GOOGLE_WEB_CLIENT_ID") ?: DEFAULT_WEB_CLIENT_ID}\"")

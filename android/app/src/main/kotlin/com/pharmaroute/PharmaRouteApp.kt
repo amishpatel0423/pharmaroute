@@ -50,6 +50,7 @@ class AppContainer(private val context: Context) {
     val repo = StopRepository(db, settings, signatureDir) { SyncWorker.scheduleFlush(context) }
     val location = LocationProvider(context)
     val geocoder = AddressGeocoder(context)
+    val places = com.pharmaroute.platform.PlacesAutocomplete(context) { settings.current.mapsApiKey }
     val notifier = Notifier(context)
     val sync = SyncManager(repo, settings, geocoder, notifier)
     val optimizer = RouteOptimizer()

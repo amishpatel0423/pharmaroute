@@ -15,12 +15,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import com.pharmaroute.platform.AddressSuggestion
 
 data class EditState(
     val isNew: Boolean = true,
     val address: String = "",
     val confirmed: AddressGeocoder.Candidate? = null,
     val candidates: List<AddressGeocoder.Candidate> = emptyList(),
+    /** Google Maps-style suggestions shown while typing. */
+    val suggestions: List<AddressSuggestion> = emptyList(),
     val searching: Boolean = false,
     val addressError: String? = null,
     val label: String = "",
@@ -74,7 +79,37 @@ class EditStopViewModel(
         }
     }
 
-    fun setAddress(v: String) = _state.update { it.copy(address = v, confirmed = null, candidates = emptyList(), addressError = null) }
+    private var suggestJob: Job? = null
+
+    fun setAddress(v: String) {
+        _state.update { it.copy(address = v, confirmed = null, candidates = emptyList(), addressError = null) }
+        suggestJob?.cancel()
+        val query = v.trim()
+        if (query.length < 3 || !container.places.available) {
+            _state.update { it.copy(suggestions = emptyList()) }
+            return
+        }
+        suggestJob = viewModelScope.launch {
+            delay(300) // wait for a pause in typing
+            val found = container.places.suggest(query, container.settings.current.pharmacy)
+            _state.update { if (it.address.trim() == query && it.confirmed == null) it.copy(suggestions = found) else it }
+        }
+    }
+
+    /** The driver tapped a suggestion: fill in the full address and its map location. */
+    fun pick(s: AddressSuggestion) {
+        suggestJob?.cancel()
+        viewModelScope.launch {
+            _state.update { it.copy(address = s.full, suggestions = emptyList(), searching = true, addressError = null) }
+            val place = container.places.resolve(s)
+            if (place != null) {
+                _state.update { it.copy(searching = false, confirmed = place, address = place.address) }
+            } else {
+                _state.update { it.copy(searching = false) }
+                lookup() // fall back to the phone's geocoder
+            }
+        }
+    }
     fun setLabel(v: String) = _state.update { it.copy(label = v.take(40)) }
     fun setPhone(v: String) = _state.update { it.copy(phone = v) }
     fun setNotes(v: String) = _state.update { it.copy(notes = v) }
@@ -87,13 +122,14 @@ class EditStopViewModel(
         if (v && it.pin == Pin.LAST) it.copy(error = PinRules.EMERGENCY_LAST_MESSAGE) else it.copy(emergency = v, error = null)
     }
 
-    fun confirm(c: AddressGeocoder.Candidate) = _state.update { it.copy(confirmed = c, candidates = emptyList(), addressError = null) }
+    fun confirm(c: AddressGeocoder.Candidate) = _state.update { it.copy(confirmed = c, candidates = emptyList(), suggestions = emptyList(), addressError = null) }
 
     fun lookup() {
         val query = _state.value.address.trim()
         if (query.isBlank()) return
         viewModelScope.launch {
-            _state.update { it.copy(searching = true, addressError = null) }
+            suggestJob?.cancel()
+            _state.update { it.copy(searching = true, addressError = null, suggestions = emptyList()) }
             val results = container.geocoder.lookup(query, container.settings.current.pharmacy)
             _state.update {
                 when {

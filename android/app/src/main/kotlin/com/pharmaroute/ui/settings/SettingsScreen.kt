@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Store
 import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.Undo
@@ -32,6 +33,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.pharmaroute.platform.BuiltInMapsKey
+import com.pharmaroute.platform.AddressSuggestion
 import com.pharmaroute.AppContainer
 import com.pharmaroute.BuildConfig
 import com.pharmaroute.data.AppSettings
@@ -117,6 +120,19 @@ class SettingsViewModel(private val container: AppContainer, private val appCont
                 update { it.copy(pharmacyAddress = match.address, pharmacyLat = match.location.lat, pharmacyLng = match.location.lng) }
                 _ui.update { it.copy(pharmacyMessage = null) }
             }
+        }
+    }
+
+    /** Address suggestions while typing the pharmacy address (empty when Places is unavailable). */
+    suspend fun suggestPharmacy(text: String): List<AddressSuggestion> =
+        if (text.trim().length < 3) emptyList() else container.places.suggest(text.trim(), container.settings.current.pharmacy)
+
+    /** The pharmacy was picked from the suggestions: use Google's address and location. */
+    fun pickPharmacy(s: AddressSuggestion) {
+        viewModelScope.launch {
+            val place = container.places.resolve(s) ?: return@launch savePharmacy(s.full)
+            update { it.copy(pharmacyAddress = place.address, pharmacyLat = place.location.lat, pharmacyLng = place.location.lng) }
+            _ui.update { it.copy(pharmacyMessage = null) }
         }
     }
 
@@ -257,7 +273,13 @@ fun SettingsScreen(vm: SettingsViewModel) {
             Editing.BotUrl -> s.botUrl
             Editing.BotToken -> s.botToken
         }
-        EditSheet(field, initial, onDismiss = { editing = null }) { value ->
+        EditSheet(
+            field,
+            initial,
+            onDismiss = { editing = null },
+            suggest = if (field == Editing.Pharmacy) vm::suggestPharmacy else null,
+            onPick = { editing = null; vm.pickPharmacy(it) },
+        ) { value ->
             editing = null
             when (field) {
                 Editing.ApiKey -> vm.update { it.copy(mapsApiKey = value) }
@@ -296,13 +318,35 @@ private fun ResultPill(r: TestResult) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditSheet(field: Editing, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun EditSheet(
+    field: Editing,
+    initial: String,
+    onDismiss: () -> Unit,
+    suggest: (suspend (String) -> List<AddressSuggestion>)? = null,
+    onPick: (AddressSuggestion) -> Unit = {},
+    onSave: (String) -> Unit,
+) {
     var value by remember { mutableStateOf(initial) }
+    var suggestions by remember { mutableStateOf(emptyList<AddressSuggestion>()) }
+    if (suggest != null) LaunchedEffect(value) {
+        if (value == initial) return@LaunchedEffect
+        kotlinx.coroutines.delay(300) // wait for a pause in typing
+        suggestions = suggest(value)
+    }
     PRSheet(onDismiss) {
         Column(Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl).imePadding().navigationBarsPadding()) {
             Text(field.title, style = PRType.Title, modifier = Modifier.padding(bottom = Spacing.m))
             GroupCard {
                 FormField(field.label, value, { value = it }, secret = field.secret, keyboardOptions = KeyboardOptions(keyboardType = field.keyboard))
+                suggestions.forEach { sug ->
+                    RowDivider()
+                    GroupRow(
+                        sug.main,
+                        subtitle = sug.secondary.ifBlank { null },
+                        leading = { Icon(Icons.Rounded.Place, contentDescription = null, tint = PRColors.TextSecondary) },
+                        onClick = { onPick(sug) },
+                    )
+                }
             }
             Spacer(Modifier.height(Spacing.l))
             PrimaryButton("Save", onClick = { onSave(value.trim()) })
