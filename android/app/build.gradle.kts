@@ -99,6 +99,7 @@ dependencies {
     implementation(project(":route"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.car.app)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -24,8 +24,10 @@ playMaps = "20.1.0"
 mapsUtils = "7.0.1"
 secrets = "2.0.1"
 junit = "4.13.2"
+carApp = "1.7.0"
 
 [libraries]
+androidx-car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services-auth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }

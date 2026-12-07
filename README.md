@@ -169,6 +169,19 @@ All commands require the `STAFF_ROLE` role.
 
 Everything is stored in a local database, so closing the app or a phone restart loses nothing.
 
+### Android Auto
+
+Plug the phone into the car (or connect wirelessly) and open **PharmaRoute** on the car screen. It shows the remaining stops in route order with numbered pins on a map. Tap a stop for its address and notes, then:
+
+- **Navigate**: opens turn-by-turn in Google Maps (or Waze) on the car screen.
+- **Delivered**: marks it done. Stops with a payment say **Delivered, got $12.00** so you confirm you collected it.
+- **Couldn't deliver**: pick No answer, Wrong address, Refused or Needs ID.
+- **Call**: if the stop has a phone number.
+
+Stops that need a signature can't be finished on the car screen; mark them delivered on the phone. Adding, editing and optimizing stay on the phone too.
+
+Because the app isn't installed from the Play Store, Android Auto hides it until you allow it once: on the phone open **Settings → Connected devices → Connection preferences → Android Auto**, scroll down and tap **Version** ten times to turn on developer mode, then in the **⋮** menu open **Developer settings** and turn on **Unknown sources**. Reconnect to the car.
+
 ## 5. How the route is ordered
 
 1. **Emergency** stops first, optimized among themselves from your current location.
