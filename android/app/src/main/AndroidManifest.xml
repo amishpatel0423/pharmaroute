@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android Auto: the stop list is drawn on a map (PlaceListMapTemplate). -->
+    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
 
     <!-- Package visibility (Android 11+): apps we hand off to. -->
     <queries>

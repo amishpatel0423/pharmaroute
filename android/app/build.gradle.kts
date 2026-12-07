@@ -64,6 +64,13 @@ android {
         debug {
             applicationIdSuffix = ".debug"
         }
+        // Test build for the Android Automotive emulator (a car whose own screen runs Android).
+        // Adds the car-screen launcher activity; phone builds are unchanged. ./gradlew installAutomotive
+        create("automotive") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".car"
+            matchingFallbacks += "debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -100,6 +107,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.car.app)
+    "automotiveImplementation"(libs.androidx.car.app.automotive)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -8,6 +8,8 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarLocation
+import androidx.car.app.model.Distance
+import androidx.car.app.model.DistanceSpan
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Metadata
@@ -18,6 +20,8 @@ import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.PlaceMarker
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import android.text.Spannable
+import android.text.SpannableString
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -66,7 +70,8 @@ class RouteListScreen(carContext: CarContext) : StopsScreen(carContext) {
             if (all.isEmpty()) "No stops yet. Add them on your phone." else "All stops done",
         )
         pending.take(placeListLimit()).forEachIndexed { index, stop ->
-            list.addItem(stopRow(stop, isNext = index == 0) { screenManager.push(StopScreen(carContext, stop.id)) })
+            val meters = stop.legDistanceMeters ?: pending.getOrNull(index - 1)?.let { straightLineMeters(it, stop) }
+            list.addItem(stopRow(stop, isNext = index == 0, meters) { screenManager.push(StopScreen(carContext, stop.id)) })
         }
         return builder.setItemList(list.build()).build()
     }
@@ -80,11 +85,19 @@ class RouteListScreen(carContext: CarContext) : StopsScreen(carContext) {
         }
     }.getOrDefault(6)
 
-    private fun stopRow(stop: Stop, isNext: Boolean, onClick: () -> Unit): Row {
+    private fun stopRow(stop: Stop, isNext: Boolean, meters: Long?, onClick: () -> Unit): Row {
         val row = Row.Builder()
             .setTitle(if (isNext) "Next: ${stop.carTitle()}" else stop.carTitle())
-            .addText(stop.address)
             .setOnClickListener(onClick)
+        // Map lists need a distance on each row ("2.3 km · address"); a row without one is shown as browsable.
+        if (meters != null) {
+            val text = SpannableString("  · ${stop.address}")
+            val km = Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS_P1)
+            text.setSpan(DistanceSpan.create(km), 0, 1, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
+            row.addText(text)
+        } else {
+            row.addText(stop.address).setBrowsable(true)
+        }
         stop.carFlags()?.let { row.addText(it) }
         if (stop.lat != null && stop.lng != null) {
             val marker = PlaceMarker.Builder()
@@ -172,4 +185,12 @@ class FailReasonScreen(carContext: CarContext, private val stopId: String) : Sto
         }
         return ListTemplate.Builder().setTitle("Couldn't deliver").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
     }
+}
+
+/** Straight-line distance between two stops, for rows with no drive distance from the last optimize. */
+private fun straightLineMeters(a: Stop, b: Stop): Long? {
+    if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return null
+    val out = FloatArray(1)
+    android.location.Location.distanceBetween(a.lat, a.lng, b.lat, b.lng, out)
+    return out[0].toLong()
 }
