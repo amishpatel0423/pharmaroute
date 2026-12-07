@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pr_background">#000000</color>
+
+    <!-- Startup window in system dark mode; Compose takes over with the user's choice. -->
+    <style name="Theme.PharmaRoute" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pr_background</item>
+        <item name="android:colorAccent">@color/pr_sky</item>
+    </style>
+</resources>

@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Map pin with a cross, on the 108dp adaptive-icon canvas (safe zone is the centre 66dp). -->
+<!-- PharmaRoute mark in Rally's style: a Sky route line ending in a map pin, inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Route: dotted start, curving up to the pin. -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28c-11,0 -20,9 -20,20c0,15 20,33 20,33s20,-18 20,-33c0,-11 -9,-20 -20,-20z" />
+        android:pathData="M33,76 C44,76 44,62 54,62 C62,62 66,66 70,62"
+        android:strokeAlpha="0.4"
+        android:strokeColor="#0A84FF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path android:fillColor="#0A84FF" android:pathData="M33,76m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <!-- Pin. -->
     <path
-        android:fillColor="#0B6E5F"
-        android:pathData="M51,38h6v7h7v6h-7v7h-6v-7h-7v-6h7z" />
+        android:fillColor="#0A84FF"
+        android:pathData="M62,30c-8.8,0 -16,7.2 -16,16c0,11.5 16,26 16,26s16,-14.5 16,-26c0,-8.8 -7.2,-16 -16,-16z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M62,46m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
 </vector>

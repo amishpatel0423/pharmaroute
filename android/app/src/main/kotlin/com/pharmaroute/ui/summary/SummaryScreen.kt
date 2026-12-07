@@ -5,29 +5,25 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
@@ -37,6 +33,17 @@ import com.pharmaroute.AppContainer
 import com.pharmaroute.summary.DaySummary
 import com.pharmaroute.summary.DaySummaryCalc
 import com.pharmaroute.ui.common.Format
+import com.pharmaroute.ui.components.ConfirmDialog
+import com.pharmaroute.ui.components.GroupCard
+import com.pharmaroute.ui.components.GroupRow
+import com.pharmaroute.ui.components.LargeTitleScaffold
+import com.pharmaroute.ui.components.LinkButton
+import com.pharmaroute.ui.components.PRCard
+import com.pharmaroute.ui.components.PrimaryButton
+import com.pharmaroute.ui.components.RowDivider
+import com.pharmaroute.ui.theme.PRColors
+import com.pharmaroute.ui.theme.PRType
+import com.pharmaroute.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -67,63 +74,88 @@ class SummaryViewModel(private val container: AppContainer) : ViewModel() {
             context.startActivity(Intent.createChooser(send, "Export day summary"))
         }
     }
+
+    fun clearDay() {
+        viewModelScope.launch { container.repo.clearDay() }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SummaryScreen(vm: SummaryViewModel, onBack: () -> Unit) {
+fun SummaryScreen(vm: SummaryViewModel) {
     val summary by vm.summary.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Day summary") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
-        val s = summary ?: return@Scaffold
+    var confirmClear by remember { mutableStateOf(false) }
+
+    LargeTitleScaffold(title = "Today") { padding ->
+        val s = summary ?: return@LargeTitleScaffold
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screen).padding(bottom = Spacing.xxl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
         ) {
-            SummaryCard(s)
-            Button(
-                onClick = { vm.exportCsv(context) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                Icon(Icons.Default.Share, null)
-                Text("  Export CSV")
+            StatGrid(s)
+            GroupCard {
+                GroupRow("Started", trailing = { Value(s.startedAt?.let { Format.time(it) } ?: "–") })
+                RowDivider()
+                GroupRow("Finished", trailing = { Value(s.endedAt?.let { Format.time(it) } ?: "–") })
+                RowDivider()
+                GroupRow("Cash collected", trailing = { Value(Format.money(s.codCollectedCents)) })
+                if (s.codOutstandingCents > 0) {
+                    RowDivider()
+                    GroupRow("Cash not collected", trailing = { Value(Format.money(s.codOutstandingCents), PRColors.WarningInk) })
+                }
+                if (s.pending > 0) {
+                    RowDivider()
+                    GroupRow("Still on route", trailing = { Value(s.pending.toString()) })
+                }
             }
+            Spacer(Modifier.height(Spacing.s))
+            PrimaryButton("Export CSV", onClick = { vm.exportCsv(context) }, icon = Icons.Rounded.IosShare)
             Text(
                 "The CSV includes addresses. Share it only through your pharmacy's approved channels.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = PRType.Caption,
+                modifier = Modifier.padding(horizontal = Spacing.l),
             )
+            LinkButton("Clear day", onClick = { confirmClear = true }, color = PRColors.CoralInk, modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
+    }
+
+    if (confirmClear) {
+        ConfirmDialog(
+            title = "Clear the whole day?",
+            message = "All stops, signatures and events on this phone will be deleted. Export the CSV first if you need it.",
+            confirmLabel = "Clear day",
+            onConfirm = { confirmClear = false; vm.clearDay() },
+            onDismiss = { confirmClear = false },
+        )
+    }
+}
+
+@Composable
+private fun StatGrid(s: DaySummary) {
+    val onRoute = if (s.startedAt != null && s.endedAt != null && s.endedAt > s.startedAt) Format.duration((s.endedAt - s.startedAt) / 1000) else "–"
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+            StatCard("Delivered", s.delivered.toString(), PRColors.MintInk, Modifier.weight(1f))
+            StatCard("Failed", s.failed.toString(), PRColors.WarningInk, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+            StatCard("Distance", Format.distance(s.distanceMeters), PRColors.TextPrimary, Modifier.weight(1f))
+            StatCard("Time on route", onRoute, PRColors.TextPrimary, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun SummaryCard(s: DaySummary) {
-    Card {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("Delivered", s.delivered.toString())
-            Stat("Failed", s.failed.toString())
-            Stat("Still pending", s.pending.toString())
-            Stat("Distance driven (route estimate)", Format.distance(s.distanceMeters))
-            Stat("Payments collected", Format.money(s.codCollectedCents))
-            if (s.codOutstandingCents > 0) Stat("Payments not collected", Format.money(s.codOutstandingCents))
-            Stat("Started", s.startedAt?.let { Format.time(it) } ?: "–")
-            Stat("Last delivery", s.endedAt?.let { Format.time(it) } ?: "–")
-        }
+private fun StatCard(label: String, value: String, color: Color, modifier: Modifier) {
+    PRCard(modifier = modifier) {
+        Text(value, style = PRType.LargeTitle.copy(color = color), maxLines = 1)
+        Text(label, style = PRType.Caption)
     }
 }
 
 @Composable
-private fun Stat(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-    }
+private fun Value(text: String, color: Color = PRColors.TextSecondaryAccessible) {
+    Text(text, style = PRType.Body.copy(color = color))
 }
+

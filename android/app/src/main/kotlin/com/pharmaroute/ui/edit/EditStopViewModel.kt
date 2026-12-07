@@ -35,10 +35,14 @@ data class EditState(
     val error: String? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
-)
+    val geocoderAvailable: Boolean = true,
+) {
+    /** Save is enabled once the address is confirmed on the map (or the phone has no geocoder). */
+    val canSave: Boolean get() = address.isNotBlank() && (confirmed != null || !geocoderAvailable)
+}
 
 class EditStopViewModel(private val container: AppContainer, private val stopId: String?) : ViewModel() {
-    private val _state = MutableStateFlow(EditState())
+    private val _state = MutableStateFlow(EditState(geocoderAvailable = container.geocoder.available))
     val state: StateFlow<EditState> = _state.asStateFlow()
     private var original: Stop? = null
 
@@ -57,6 +61,7 @@ class EditStopViewModel(private val container: AppContainer, private val stopId:
                 emergency = stop.priority == Priority.EMERGENCY,
                 signature = stop.requiresSignature,
                 fridge = stop.refrigerated,
+                geocoderAvailable = container.geocoder.available,
                 cod = stop.codAmountCents?.let { "%d.%02d".format(it / 100, it % 100) }.orEmpty(),
             )
         }

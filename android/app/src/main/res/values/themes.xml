@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PharmaRoute" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
+    <color name="pr_background">#F2F2F7</color>
+    <color name="pr_sky">#0A84FF</color>
+
+    <!-- Startup window in light mode (values-night has the dark one). Compose applies the chosen theme. -->
+    <style name="Theme.PharmaRoute" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pr_background</item>
+        <item name="android:colorAccent">@color/pr_sky</item>
     </style>
 </resources>

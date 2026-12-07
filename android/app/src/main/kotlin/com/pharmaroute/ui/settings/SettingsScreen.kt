@@ -1,247 +1,302 @@
 package com.pharmaroute.ui.settings
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Store
+import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.pharmaroute.AppContainer
+import com.pharmaroute.BuildConfig
 import com.pharmaroute.data.AppSettings
 import com.pharmaroute.data.StartMode
+import com.pharmaroute.platform.AndroidKeyHeaders
+import com.pharmaroute.platform.OkHttpPost
+import com.pharmaroute.route.GoogleRoutesClient
+import com.pharmaroute.route.LatLng
 import com.pharmaroute.sync.SyncWorker
-import com.pharmaroute.ui.route.ConfirmDialog
+import com.pharmaroute.ui.components.PRSheet
+import com.pharmaroute.ui.components.AccentPill
+import com.pharmaroute.ui.components.FormField
+import com.pharmaroute.ui.components.GroupCard
+import com.pharmaroute.ui.components.GroupRow
+import com.pharmaroute.ui.components.IconBadge
+import com.pharmaroute.ui.components.LargeTitleScaffold
+import com.pharmaroute.ui.components.LinkButton
+import com.pharmaroute.ui.components.PrimaryButton
+import com.pharmaroute.ui.components.RowDivider
+import com.pharmaroute.ui.components.SectionHeader
+import com.pharmaroute.ui.components.Segmented
+import com.pharmaroute.ui.components.SwitchRow
+import com.pharmaroute.ui.components.tick
+import com.pharmaroute.ui.theme.Accent
+import com.pharmaroute.ui.theme.PRColors
+import com.pharmaroute.ui.theme.PRShapes
+import com.pharmaroute.ui.theme.PRType
+import com.pharmaroute.ui.theme.Spacing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Result of a "test" action: null while idle, [ok] decides Mint or Coral. */
+data class TestResult(val ok: Boolean, val text: String)
+
 data class SettingsUi(
-    val draft: AppSettings,
-    val pharmacyStatus: String? = null,
-    val connectionStatus: String? = null,
-    val busy: Boolean = false,
-    val savedMessage: String? = null,
+    val keyTest: TestResult? = null,
+    val connectionTest: TestResult? = null,
+    val testing: Boolean = false,
+    val pharmacyMessage: String? = null,
 )
 
 class SettingsViewModel(private val container: AppContainer, private val appContext: Context) : ViewModel() {
-    private val _state = MutableStateFlow(SettingsUi(container.settings.current))
-    val state = _state.asStateFlow()
+    val settings = container.settings.settings
+    private val _ui = MutableStateFlow(SettingsUi())
+    val ui = _ui.asStateFlow()
 
-    fun edit(transform: (AppSettings) -> AppSettings) = _state.update { it.copy(draft = transform(it.draft), savedMessage = null) }
+    /** Switches and choices apply immediately, iOS style. */
+    fun update(transform: (AppSettings) -> AppSettings) {
+        container.settings.update(transform)
+        SyncWorker.schedulePeriodic(appContext, container.settings.current.botConfigured)
+    }
 
-    fun save() {
+    fun savePharmacy(address: String) {
         viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
-            var draft = _state.value.draft
-            var pharmacyStatus: String? = null
-            val previous = container.settings.current
-            if (draft.pharmacyAddress.isBlank()) {
-                draft = draft.copy(pharmacyLat = null, pharmacyLng = null)
-            } else if (draft.pharmacyAddress != previous.pharmacyAddress || draft.pharmacy == null) {
-                val match = container.geocoder.lookup(draft.pharmacyAddress).firstOrNull()
-                if (match == null) {
-                    pharmacyStatus = "Pharmacy address not found. Check it and save again."
-                    draft = draft.copy(pharmacyLat = null, pharmacyLng = null)
-                } else {
-                    draft = draft.copy(pharmacyAddress = match.address, pharmacyLat = match.location.lat, pharmacyLng = match.location.lng)
-                    pharmacyStatus = "Pharmacy found: ${match.address}"
-                }
+            if (address.isBlank()) {
+                update { it.copy(pharmacyAddress = "", pharmacyLat = null, pharmacyLng = null) }
+                _ui.update { it.copy(pharmacyMessage = null) }
+                return@launch
             }
-            container.settings.update { draft }
-            SyncWorker.schedulePeriodic(appContext, draft.botConfigured)
-            _state.update { SettingsUi(container.settings.current, pharmacyStatus, it.connectionStatus, savedMessage = "Saved") }
+            val match = container.geocoder.lookup(address).firstOrNull()
+            if (match == null) {
+                update { it.copy(pharmacyAddress = address, pharmacyLat = null, pharmacyLng = null) }
+                _ui.update { it.copy(pharmacyMessage = "Address not found on the map. Check it.") }
+            } else {
+                update { it.copy(pharmacyAddress = match.address, pharmacyLat = match.location.lat, pharmacyLng = match.location.lng) }
+                _ui.update { it.copy(pharmacyMessage = null) }
+            }
+        }
+    }
+
+    /** One small Routes API request (no waypoints, cheapest tier) to check the key and its restrictions. */
+    fun testKey() {
+        val key = container.settings.current.mapsApiKey
+        if (key.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(testing = true, keyTest = null) }
+            val result = try {
+                val client = GoogleRoutesClient(OkHttpPost(), key, extraHeaders = AndroidKeyHeaders.build(appContext))
+                val from = container.settings.current.pharmacy ?: LatLng(53.5461, -113.4938)
+                client.computeRoute(from, LatLng(from.lat + 0.01, from.lng + 0.01), emptyList(), optimize = false)
+                TestResult(true, "Key works")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TestResult(false, e.message ?: "Failed")
+            }
+            _ui.update { it.copy(testing = false, keyTest = result) }
         }
     }
 
     fun testConnection() {
-        val d = _state.value.draft
-        if (!d.botUrl.startsWith("https://")) {
-            _state.update { it.copy(connectionStatus = "The server URL must start with https://") }
+        val s = container.settings.current
+        if (!s.botUrl.startsWith("https://")) {
+            _ui.update { it.copy(connectionTest = TestResult(false, "URL must start with https://")) }
             return
         }
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, connectionStatus = "Testing…") }
-            val result = container.sync.testConnection(d.botUrl, d.botToken)
-            _state.update { it.copy(busy = false, connectionStatus = result) }
+            _ui.update { it.copy(testing = true, connectionTest = null) }
+            val result = container.sync.testConnection(s.botUrl, s.botToken)
+            _ui.update { it.copy(testing = false, connectionTest = TestResult(result == "Connected", if (result == "Connected") "Connected" else result.removePrefix("Failed: ").let { m -> "Failed: $m" })) }
+        }
+    }
+}
+
+/** Which text setting is open in the edit sheet. */
+private enum class Editing(val title: String, val label: String, val secret: Boolean = false, val keyboard: KeyboardType = KeyboardType.Text) {
+    ApiKey("Google Maps API key", "API key", secret = true),
+    Pharmacy("Pharmacy address", "Address"),
+    BotUrl("Server URL", "https://…", keyboard = KeyboardType.Uri),
+    BotToken("API token", "Token", secret = true),
+}
+
+@Composable
+fun SettingsScreen(vm: SettingsViewModel) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    var editing by remember { mutableStateOf<Editing?>(null) }
+
+    LargeTitleScaffold(title = "Settings") { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screen).padding(bottom = Spacing.xxl),
+        ) {
+            SectionHeader("Route", Modifier.padding(start = 0.dp, top = 0.dp))
+            GroupCard {
+                GroupRow("Start point", leading = { IconBadge(Icons.Rounded.MyLocation, Accent.Sky) })
+                Segmented(
+                    options = listOf(StartMode.CURRENT_LOCATION, StartMode.PHARMACY),
+                    selected = s.startMode,
+                    label = { if (it == StartMode.CURRENT_LOCATION) "My location" else "Pharmacy" },
+                    onSelect = { mode -> haptics.tick(); vm.update { it.copy(startMode = mode) } },
+                    modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.m),
+                )
+                RowDivider()
+                NavRow("Pharmacy", s.pharmacyAddress.ifBlank { "Not set" }, Icons.Rounded.Store, Accent.Grape) { editing = Editing.Pharmacy }
+                ui.pharmacyMessage?.let { Text(it, style = PRType.Caption.copy(color = PRColors.WarningInk), modifier = Modifier.padding(start = Spacing.l, bottom = Spacing.s)) }
+                RowDivider()
+                SwitchRow("Return to pharmacy", s.returnToPharmacy, { v -> vm.update { it.copy(returnToPharmacy = v) } }, leading = { IconBadge(Icons.Rounded.Undo, Accent.Grape) })
+                RowDivider()
+                SwitchRow("Avoid tolls", s.avoidTolls, { v -> vm.update { it.copy(avoidTolls = v) } }, leading = { IconBadge(Icons.Rounded.Payments, Accent.Sunshine) })
+                RowDivider()
+                SwitchRow("Avoid highways", s.avoidHighways, { v -> vm.update { it.copy(avoidHighways = v) } }, leading = { IconBadge(Icons.Rounded.Bolt, Accent.Sunshine) })
+                RowDivider()
+                SwitchRow(
+                    "Traffic-aware routing",
+                    s.trafficAware,
+                    { v -> vm.update { it.copy(trafficAware = v) } },
+                    subtitle = "Uses a higher-cost API tier",
+                    leading = { IconBadge(Icons.Rounded.Traffic, Accent.Coral) },
+                )
+                RowDivider()
+                SwitchRow("Offer Waze", s.offerWaze, { v -> vm.update { it.copy(offerWaze = v) } }, leading = { IconBadge(Icons.Rounded.Navigation, Accent.Sky) })
+            }
+
+            SectionHeader("Google Maps", Modifier.padding(start = 0.dp))
+            GroupCard {
+                NavRow("API key", mask(s.mapsApiKey), Icons.Rounded.Key, Accent.Sky) { editing = Editing.ApiKey }
+                if (s.mapsApiKey.isNotBlank()) {
+                    RowDivider()
+                    GroupRow(
+                        "Test key",
+                        onClick = if (ui.testing) null else ({ vm.testKey() }),
+                        titleColor = PRColors.SkyInk,
+                        trailing = { ui.keyTest?.let { ResultPill(it) } },
+                    )
+                }
+            }
+            Text(
+                "Optional. Without a key, routes use a free straight-line estimate. Stored encrypted on this phone.",
+                style = PRType.Caption,
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
+            )
+
+            SectionHeader("Discord", Modifier.padding(start = 0.dp))
+            GroupCard {
+                NavRow("Server URL", s.botUrl.ifBlank { "Not set" }, Icons.Rounded.Link, Accent.Grape) { editing = Editing.BotUrl }
+                RowDivider()
+                NavRow("Token", mask(s.botToken), Icons.Rounded.Lock, Accent.Grape) { editing = Editing.BotToken }
+                if (s.botConfigured) {
+                    RowDivider()
+                    GroupRow(
+                        "Test connection",
+                        onClick = if (ui.testing) null else ({ vm.testConnection() }),
+                        titleColor = PRColors.SkyInk,
+                        trailing = { ui.connectionTest?.let { ResultPill(it) } },
+                    )
+                }
+            }
+
+            SectionHeader("About", Modifier.padding(start = 0.dp))
+            GroupCard {
+                GroupRow("Version", leading = { IconBadge(Icons.Rounded.Info, Accent.Sky) }, trailing = { Text(BuildConfig.VERSION_NAME, style = PRType.Body.copy(color = PRColors.TextSecondaryAccessible)) })
+                RowDivider()
+                GroupRow("Privacy", subtitle = "Only bag labels are sent to Discord. Stops stay on this phone.", leading = { IconBadge(Icons.Rounded.Forum, Accent.Mint) })
+            }
         }
     }
 
-    fun clearDay() {
-        viewModelScope.launch {
-            container.repo.clearDay()
-            _state.update { it.copy(savedMessage = "Day cleared: stops, signatures and events deleted") }
+    editing?.let { field ->
+        val initial = when (field) {
+            Editing.ApiKey -> s.mapsApiKey
+            Editing.Pharmacy -> s.pharmacyAddress
+            Editing.BotUrl -> s.botUrl
+            Editing.BotToken -> s.botToken
+        }
+        EditSheet(field, initial, onDismiss = { editing = null }) { value ->
+            editing = null
+            when (field) {
+                Editing.ApiKey -> vm.update { it.copy(mapsApiKey = value) }
+                Editing.Pharmacy -> vm.savePharmacy(value)
+                Editing.BotUrl -> vm.update { it.copy(botUrl = value) }
+                Editing.BotToken -> vm.update { it.copy(botToken = value) }
+            }
         }
     }
+}
+
+private fun mask(secret: String) = if (secret.isBlank()) "Not set" else "••••" + secret.takeLast(4)
+
+@Composable
+private fun NavRow(title: String, value: String, icon: ImageVector, accent: Accent, onClick: () -> Unit) {
+    GroupRow(
+        title,
+        subtitle = value,
+        onClick = onClick,
+        leading = { IconBadge(icon, accent) },
+        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = PRColors.TextSecondary) },
+    )
+}
+
+@Composable
+private fun ResultPill(r: TestResult) {
+    if (r.ok) AccentPill(r.text, Accent.Mint) else AccentPill(r.text.take(40), Accent.Coral)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
-    val ui by vm.state.collectAsStateWithLifecycle()
-    val d = ui.draft
-    var showKey by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(false) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Section("Route optimization")
-            OutlinedTextField(
-                value = d.mapsApiKey,
-                onValueChange = { v -> vm.edit { it.copy(mapsApiKey = v) } },
-                label = { Text("Google Maps API key (Routes API)") },
-                supportingText = { Text("Optional. Without a key, routes use a free straight-line estimate. Stored encrypted.") },
-                singleLine = true,
-                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showKey = !showKey }) {
-                        Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showKey) "Hide" else "Show")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Start route from", style = MaterialTheme.typography.labelLarge)
-            Choice("My current location", d.startMode == StartMode.CURRENT_LOCATION) { vm.edit { it.copy(startMode = StartMode.CURRENT_LOCATION) } }
-            Choice("The pharmacy", d.startMode == StartMode.PHARMACY) { vm.edit { it.copy(startMode = StartMode.PHARMACY) } }
-            OutlinedTextField(
-                value = d.pharmacyAddress,
-                onValueChange = { v -> vm.edit { it.copy(pharmacyAddress = v, pharmacyLat = null, pharmacyLng = null) } },
-                label = { Text("Pharmacy address") },
-                supportingText = { Text(ui.pharmacyStatus ?: if (d.pharmacy != null) "Located on map" else "Also used to bias address search to your area") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Toggle("Return to pharmacy at end", d.returnToPharmacy) { v -> vm.edit { it.copy(returnToPharmacy = v) } }
-            Toggle("Avoid tolls", d.avoidTolls) { v -> vm.edit { it.copy(avoidTolls = v) } }
-            Toggle("Avoid highways", d.avoidHighways) { v -> vm.edit { it.copy(avoidHighways = v) } }
-            Toggle("Use live traffic (costs more per request)", d.trafficAware) { v -> vm.edit { it.copy(trafficAware = v) } }
-            Toggle("Offer Waze as well as Google Maps", d.offerWaze) { v -> vm.edit { it.copy(offerWaze = v) } }
-
-            HorizontalDivider()
-            Section("Discord bot")
-            OutlinedTextField(
-                value = d.botUrl,
-                onValueChange = { v -> vm.edit { it.copy(botUrl = v) } },
-                label = { Text("Server URL") },
-                placeholder = { Text("https://pharmaroute.example.com") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = d.botToken,
-                onValueChange = { v -> vm.edit { it.copy(botToken = v) } },
-                label = { Text("API token") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedButton(
-                onClick = vm::testConnection,
-                enabled = !ui.busy && d.botUrl.isNotBlank() && d.botToken.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Test connection") }
-            ui.connectionStatus?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-
-            Button(onClick = vm::save, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Save settings") }
-            ui.savedMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-
-            HorizontalDivider()
-            Section("End of day")
-            Text("Clear day deletes all stops, signatures and the event log from this phone. Settings are kept.")
-            Button(
-                onClick = { confirmClear = true },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text("Clear day") }
-        }
-    }
-
-    if (confirmClear) {
-        ConfirmDialog(
-            title = "Clear the whole day?",
-            text = "All stops, signatures and events on this phone will be deleted. Export the day summary first if you need it.",
-            confirm = "Clear day",
-            onDismiss = { confirmClear = false },
-        ) {
-            confirmClear = false
-            vm.clearDay()
+private fun EditSheet(field: Editing, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var value by remember { mutableStateOf(initial) }
+    PRSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl).imePadding().navigationBarsPadding()) {
+            Text(field.title, style = PRType.Title, modifier = Modifier.padding(bottom = Spacing.m))
+            GroupCard {
+                FormField(field.label, value, { value = it }, secret = field.secret, keyboardOptions = KeyboardOptions(keyboardType = field.keyboard))
+            }
+            Spacer(Modifier.height(Spacing.l))
+            PrimaryButton("Save", onClick = { onSave(value.trim()) })
+            LinkButton("Cancel", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }
 }
 
-@Composable
-private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-}
-
-@Composable
-private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(selected = checked, onClick = { onChange(!checked) }, role = Role.Switch),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
-    }
-}

@@ -212,6 +212,14 @@ class RouteViewModel(private val container: AppContainer, private val appContext
         }
     }
 
+    /** Signature / fridge toggles from the stop detail sheet. */
+    fun setFlags(stop: Stop, signature: Boolean, fridge: Boolean) {
+        viewModelScope.launch {
+            val current = repo.stop(stop.id) ?: return@launch
+            repo.save(current.copy(requiresSignature = signature, refrigerated = fridge))
+        }
+    }
+
     fun setEmergency(stop: Stop, emergency: Boolean) {
         viewModelScope.launch {
             val error = repo.setPriority(stop.id, if (emergency) Priority.EMERGENCY else Priority.NORMAL)

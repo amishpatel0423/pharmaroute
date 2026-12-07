@@ -1,38 +1,33 @@
 package com.pharmaroute.ui.bulk
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,10 +35,22 @@ import androidx.lifecycle.viewModelScope
 import com.pharmaroute.AppContainer
 import com.pharmaroute.data.Stop
 import com.pharmaroute.platform.AddressGeocoder
+import com.pharmaroute.ui.components.FormField
+import com.pharmaroute.ui.components.LargeTitleScaffold
+import com.pharmaroute.ui.components.LinkButton
+import com.pharmaroute.ui.components.PRCard
+import com.pharmaroute.ui.components.PrimaryButton
+import com.pharmaroute.ui.components.RowDivider
+import com.pharmaroute.ui.route.groupShape
+import com.pharmaroute.ui.theme.PRColors
+import com.pharmaroute.ui.theme.PRShapes
+import com.pharmaroute.ui.theme.PRType
+import com.pharmaroute.ui.theme.Spacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
 
 data class BulkLine(val input: String, val match: AddressGeocoder.Candidate? = null, val checked: Boolean = false)
 
@@ -114,80 +121,91 @@ class BulkAddViewModel(private val container: AppContainer) : ViewModel() {
     fun reset() = _state.update { BulkState(text = it.lines.joinToString("\n") { l -> l.input }) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkAddScreen(vm: BulkAddViewModel, onDone: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(s.done) { if (s.done) onDone() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Bulk add") },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LargeTitleScaffold(title = "Paste addresses", onBack = onDone) { padding ->
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding().padding(horizontal = Spacing.screen)) {
             if (s.lines.isEmpty()) {
-                Text("Paste or type one address per line.", style = MaterialTheme.typography.bodyLarge)
-                OutlinedTextField(
-                    value = s.text,
-                    onValueChange = vm::setText,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    placeholder = { Text("10234 104 St NW, Edmonton\n8882 170 St NW, Edmonton") },
-                )
-                Button(
-                    onClick = vm::check,
-                    enabled = s.text.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text("Check addresses") }
-            } else {
-                if (s.working) LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
-                s.message?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                Text(
-                    "${s.found} found" + if (s.failed > 0) " · ${s.failed} not found (edit and check again)" else "",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(s.lines) { i, line ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            when {
-                                !line.checked -> CircularProgressIndicator(Modifier.width(24.dp), strokeWidth = 2.dp)
-                                line.match != null -> Icon(Icons.Default.CheckCircle, "Found", tint = MaterialTheme.colorScheme.primary)
-                                else -> Icon(Icons.Default.Error, "Not found", tint = MaterialTheme.colorScheme.error)
+                PRCard(modifier = Modifier.weight(1f)) {
+                    BasicTextField(
+                        value = s.text,
+                        onValueChange = vm::setText,
+                        textStyle = PRType.Body.copy(color = PRColors.TextPrimary),
+                        cursorBrush = SolidColor(PRColors.Sky),
+                        modifier = Modifier.fillMaxSize(),
+                        decorationBox = { inner ->
+                            Box {
+                                if (s.text.isEmpty()) {
+                                    Text("10220 104 Ave NW, Edmonton\n11211 82 Ave NW, Edmonton", style = PRType.Body.copy(color = PRColors.TextSecondary))
+                                }
+                                inner()
                             }
-                            Spacer(Modifier.width(10.dp))
-                            if (line.match != null) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(line.match.address, style = MaterialTheme.typography.bodyLarge)
-                                    if (!line.match.address.startsWith(line.input, ignoreCase = true)) {
-                                        Text("You typed: ${line.input}", style = MaterialTheme.typography.bodySmall)
+                        },
+                    )
+                }
+                Text("One address per line", style = PRType.Caption, modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
+                Column(Modifier.padding(vertical = Spacing.m).navigationBarsPadding()) {
+                    PrimaryButton("Check addresses", onClick = vm::check, enabled = s.text.isNotBlank())
+                }
+            } else {
+                if (s.working) {
+                    LinearProgressIndicator(
+                        progress = { s.progress },
+                        color = PRColors.Sky,
+                        trackColor = PRColors.Divider,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.m).clip(PRShapes.Pill),
+                    )
+                }
+                s.message?.let { Text(it, style = PRType.Body, modifier = Modifier.padding(bottom = Spacing.s)) }
+                Text(
+                    "${s.found} found" + if (s.failed > 0) " · ${s.failed} not found. Tap one to fix it." else "",
+                    style = PRType.Caption,
+                    modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
+                )
+                LazyColumn(Modifier.weight(1f)) {
+                    itemsIndexed(s.lines) { i, line ->
+                        Column(Modifier.clip(groupShape(i, s.lines.size)).background(PRColors.Surface)) {
+                            if (line.match != null || !line.checked) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = Spacing.l, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                                ) {
+                                    if (!line.checked) {
+                                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = PRColors.SkyInk)
+                                    } else {
+                                        Icon(Icons.Rounded.CheckCircle, "Found", tint = PRColors.MintInk)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(line.match?.address ?: line.input, style = PRType.Body)
+                                        if (line.match != null && !line.match.address.startsWith(line.input, ignoreCase = true)) {
+                                            Text("You typed: ${line.input}", style = PRType.Caption)
+                                        }
                                     }
                                 }
                             } else {
-                                OutlinedTextField(
+                                // Not found: editable in place.
+                                FormField(
+                                    label = "Not found. Edit and check again",
                                     value = line.input,
                                     onValueChange = { vm.editLine(i, it) },
-                                    isError = line.checked,
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
+                                    trailing = { Icon(Icons.Rounded.WarningAmber, "Not found", tint = PRColors.WarningInk) },
                                 )
                             }
+                            if (i < s.lines.lastIndex) RowDivider()
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (s.failed > 0) {
-                        OutlinedButton(onClick = vm::check, enabled = !s.working, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                            Text("Check again")
-                        }
-                    }
-                    Button(
+                Column(Modifier.padding(vertical = Spacing.m).navigationBarsPadding()) {
+                    PrimaryButton(
+                        "Add ${s.found} stop${if (s.found == 1) "" else "s"}",
                         onClick = vm::addFound,
                         enabled = !s.working && s.found > 0,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                    ) { Text("Add ${s.found} stop${if (s.found == 1) "" else "s"}") }
+                    )
+                    if (s.failed > 0) LinkButton("Check again", onClick = vm::check, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
             }
         }
