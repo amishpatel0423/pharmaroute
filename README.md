@@ -41,7 +41,7 @@ Without a key the app still works: it orders stops with an offline straight-line
 4. **Cap the cost** (do this before using it):
    - **Billing → Budgets & alerts → Create budget**, e.g. $10/month, with email alerts at 50 / 90 / 100 %.
    - **APIs & Services → Routes API → Quotas**: lower **Compute routes requests per day** (e.g. 300). One Optimize is usually 1–3 requests; more than 25 stops in a segment adds one request per 25.
-5. In the app: **Settings → Google Maps API key**, paste it, **Save settings**. It's stored with Android's EncryptedSharedPreferences.
+5. Builds that include `MAPS_API_KEY` (see **Map key** below) use that key for routing too, so a fresh install routes on real roads with no setup; **Settings → Google Maps API key** shows **Built in**. To use a different key, paste it there and **Save settings**; it is stored with Android's EncryptedSharedPreferences and takes priority over the built-in one.
 
 Cost notes: the app requests only the fields it uses (the `X-Goog-FieldMask` header) and uses `TRAFFIC_UNAWARE` routing by default. Waypoint optimization and live traffic (the opt-in **Use live traffic** setting) are billed at higher tiers. Check the current [Routes API pricing](https://developers.google.com/maps/documentation/routes/usage-and-billing) for your expected volume. Navigation itself goes through the Google Maps app and costs nothing.
 

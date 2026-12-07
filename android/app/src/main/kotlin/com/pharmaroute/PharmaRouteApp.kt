@@ -43,13 +43,16 @@ class AppContainer(private val context: Context) {
     val sync = SyncManager(repo, settings, geocoder, notifier)
     val optimizer = RouteOptimizer()
 
-    /** The Routes API solver, or null when no key is set (the optimizer then works offline). */
+    /**
+     * The Routes API solver, or null when there is no key at all (the optimizer then works offline).
+     * Uses the key from Settings if the user entered one, otherwise the key built into the app.
+     */
     fun onlineSolver(): SegmentSolver? {
         val s = settings.current
-        if (s.mapsApiKey.isBlank()) return null
+        val key = com.pharmaroute.platform.BuiltInMapsKey.effective(context, s.mapsApiKey) ?: return null
         val client = GoogleRoutesClient(
             http = OkHttpPost(),
-            apiKey = s.mapsApiKey,
+            apiKey = key,
             options = RoutesOptions(trafficAware = s.trafficAware, avoidTolls = s.avoidTolls, avoidHighways = s.avoidHighways),
             extraHeaders = AndroidKeyHeaders.build(context),
         )

@@ -1,7 +1,6 @@
 package com.pharmaroute.ui.route
 
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -60,14 +59,9 @@ import com.pharmaroute.ui.theme.PRColors
 import com.pharmaroute.ui.theme.PRType
 import com.google.android.gms.maps.model.LatLng as GLatLng
 
-private const val DEFAULT_KEY = "DEFAULT_API_KEY"
 
 /** True when this build has a Maps SDK key (MAPS_API_KEY in local.properties or the CI secret). */
-fun mapsKeyConfigured(context: Context): Boolean = runCatching {
-    val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
-    val key = info.metaData?.getString("com.google.android.geo.API_KEY")
-    !key.isNullOrBlank() && key != DEFAULT_KEY
-}.getOrDefault(false)
+fun mapsKeyConfigured(context: Context): Boolean = com.pharmaroute.platform.BuiltInMapsKey.get(context) != null
 
 fun LatLng.toGoogle() = GLatLng(lat, lng)
 fun GLatLng.toRoute() = LatLng(latitude, longitude)

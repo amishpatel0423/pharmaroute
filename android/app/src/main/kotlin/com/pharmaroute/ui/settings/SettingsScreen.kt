@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.pharmaroute.platform.BuiltInMapsKey
 import com.pharmaroute.AppContainer
 import com.pharmaroute.BuildConfig
 import com.pharmaroute.data.AppSettings
@@ -89,6 +90,8 @@ data class SettingsUi(
 )
 
 class SettingsViewModel(private val container: AppContainer, private val appContext: Context) : ViewModel() {
+    /** True when this build has a key compiled in, so routing works without the user entering one. */
+    val hasBuiltInKey = BuiltInMapsKey.get(appContext) != null
     val settings = container.settings.settings
     private val _ui = MutableStateFlow(SettingsUi())
     val ui = _ui.asStateFlow()
@@ -119,8 +122,7 @@ class SettingsViewModel(private val container: AppContainer, private val appCont
 
     /** One small Routes API request (no waypoints, cheapest tier) to check the key and its restrictions. */
     fun testKey() {
-        val key = container.settings.current.mapsApiKey
-        if (key.isBlank()) return
+        val key = BuiltInMapsKey.effective(appContext, container.settings.current.mapsApiKey) ?: return
         viewModelScope.launch {
             _ui.update { it.copy(testing = true, keyTest = null) }
             val result = try {
@@ -204,8 +206,8 @@ fun SettingsScreen(vm: SettingsViewModel) {
 
             SectionHeader("Google Maps", Modifier.padding(start = 0.dp))
             GroupCard {
-                NavRow("API key", mask(s.mapsApiKey), Icons.Rounded.Key, Accent.Sky) { editing = Editing.ApiKey }
-                if (s.mapsApiKey.isNotBlank()) {
+                NavRow("API key", keyLabel(s.mapsApiKey, vm.hasBuiltInKey), Icons.Rounded.Key, Accent.Sky) { editing = Editing.ApiKey }
+                if (s.mapsApiKey.isNotBlank() || vm.hasBuiltInKey) {
                     RowDivider()
                     GroupRow(
                         "Test key",
@@ -266,6 +268,13 @@ fun SettingsScreen(vm: SettingsViewModel) {
 }
 
 private fun mask(secret: String) = if (secret.isBlank()) "Not set" else "••••" + secret.takeLast(4)
+
+/** The user's own key (masked) if set; otherwise "Built in" when the app ships with one. */
+private fun keyLabel(userKey: String, hasBuiltIn: Boolean) = when {
+    userKey.isNotBlank() -> mask(userKey)
+    hasBuiltIn -> "Built in"
+    else -> "Not set"
+}
 
 @Composable
 private fun NavRow(title: String, value: String, icon: ImageVector, accent: Accent, onClick: () -> Unit) {
