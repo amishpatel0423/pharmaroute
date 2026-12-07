@@ -2,6 +2,8 @@
 
 An Android app for pharmacy delivery drivers, plus a companion Discord bot.
 
+**[⬇ Download the latest APK](https://github.com/amishpatel0423/pharmaroute/releases/latest)** (Android 8.0 or newer). On the phone, open the APK and allow **Install unknown apps** when asked.
+
 The driver enters the day's addresses. The app works out the best stop order from the phone's current location, respecting **Emergency**, **First** and **Last** stops. It hands each stop to Google Maps for turn-by-turn navigation and records each delivery as delivered, failed or undone. Pharmacy staff can queue stops from Discord and see delivery updates in a channel. Those updates use labels only, never names or addresses.
 
 ```
