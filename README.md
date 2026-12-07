@@ -43,6 +43,22 @@ Without a key the app still works: it orders stops with an offline straight-line
 
 Cost notes: the app requests only the fields it uses (the `X-Goog-FieldMask` header) and uses `TRAFFIC_UNAWARE` routing by default. Waypoint optimization and live traffic (the opt-in **Use live traffic** setting) are billed at higher tiers. Check the current [Routes API pricing](https://developers.google.com/maps/documentation/routes/usage-and-billing) for your expected volume. Navigation itself goes through the Google Maps app and costs nothing.
 
+### Map key (built into the app)
+
+The route screen shows the route on a built-in Google map. Map tiles need a **Maps SDK for Android** key. You set it when you **build** the app, not in Settings, because the Maps SDK reads it from the app manifest. Without it the app works the same, but the route tab shows **Map unavailable** above the stop list.
+
+1. In the same project, enable **Maps SDK for Android**. Either add it to the key above (restricted to **Routes API** and **Maps SDK for Android**) or create a second key.
+2. Restrict it to **Android apps**: `com.pharmaroute` with your release SHA-1, and `com.pharmaroute.debug` with your debug SHA-1.
+3. **Local builds:** add this line to `android/local.properties`. That file is git-ignored; never commit a key.
+   ```
+   MAPS_API_KEY=AIza…
+   ```
+4. **GitHub Actions:** add the repository secret `MAPS_API_KEY`. The workflow writes it into `local.properties` before building.
+
+`android/local.defaults.properties` holds the placeholder `DEFAULT_API_KEY`, which the app treats as "no key".
+
+Map cost: **showing the map in the Android app is free**, because Maps SDK for Android dynamic maps have no per-load charge. The road lines come from the same Routes API call that Optimize already makes: its field mask also asks for `routes.polyline` and `routes.legs.polyline`. So there are no new paid API calls. Don't add Street View or Places to the app; those are billed.
+
 ### Getting the SHA-1
 
 - **Debug key:** `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
@@ -134,6 +150,13 @@ All commands require the `STAFF_ROLE` role.
 - **Add stop**: type an address, tap the search icon, and confirm the address the map found. You can also set: a label, phone, notes, Emergency, First/Last, Signature, Fridge, and a payment to collect.
 - **Bulk add**: paste one address per line. Lines that can't be found are shown so you can fix them.
 - **Optimize**: orders the pending stops from where you are now. **Start / Next stop** opens Google Maps turn-by-turn to the next stop.
+- **Route map**: the route tab is a full-screen map with a sheet you drag between three heights: peek, half and full.
+  - The line follows the roads. An offline route is drawn as dashed straight lines, with a **Straight-line estimate** pill.
+  - Finished legs turn grey. The next stop has a larger, pulsing marker.
+  - Tap a marker to open that stop in the sheet. Tap a row to move the map to it.
+  - **Fit route** and **My location** are on the right edge.
+  - **Long-press the map** to add a stop at that spot.
+  - After an Undo or a manual reorder, the old line fades and a **Route changed · Re-optimize** pill appears.
 - On a card: **Go**, **Done**, **Fail**; the **⋮** menu has Call, Text "on my way", Edit, Pin/priority and Delete. **Long-press** a card to set First / Last / Emergency. Drag the **≡** handle to reorder by hand; a **Manually ordered** chip shows until the next Optimize.
 - When you come back from Google Maps the app asks **"Arrived at #3? Delivered / Failed / Not yet"**.
 - **Done** shows **Delivered #3 · UNDO** for 8 seconds. Every delivered or failed stop also has **Undo** in the **Completed** section, which puts the stop back in the same position. Failed stops have **Retry**, which moves them to the end.

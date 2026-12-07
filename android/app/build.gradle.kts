@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.secrets)
 }
 
 // Release signing: CI passes KEYSTORE_FILE etc. as environment variables (decoded from GitHub secrets);
@@ -32,8 +33,8 @@ android {
         applicationId = "com.pharmaroute"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -75,6 +76,13 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// Maps SDK key: MAPS_API_KEY in local.properties (never committed). CI writes it there from the
+// MAPS_API_KEY GitHub secret. Without it the build still works and the map shows "Map unavailable".
+secrets {
+    propertiesFileName = "local.properties"
+    defaultPropertiesFileName = "local.defaults.properties"
+}
+
 dependencies {
     implementation(project(":route"))
 
@@ -103,6 +111,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.reorderable)
+    implementation(libs.maps.compose)
+    implementation(libs.play.services.maps)
+    implementation(libs.maps.utils)
 
     testImplementation(libs.junit)
 }

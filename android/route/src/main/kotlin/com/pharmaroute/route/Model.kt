@@ -14,8 +14,8 @@ data class RouteStop(
     val pin: Pin = Pin.NONE,
 )
 
-/** One drive between two points. */
-data class Leg(val distanceMeters: Long, val durationSeconds: Long)
+/** One drive between two points. [polyline] is the encoded road geometry from the Routes API; null for straight-line estimates. */
+data class Leg(val distanceMeters: Long, val durationSeconds: Long, val polyline: String? = null)
 
 /** A stop in visiting order. [leg] is the drive *into* this stop; null when the stop has no coordinates. */
 data class PlannedStop(val id: String, val leg: Leg?)

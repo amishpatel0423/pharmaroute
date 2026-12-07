@@ -36,6 +36,8 @@ data class ComputeRouteResult(
     val distanceMeters: Long,
     val durationSeconds: Long,
     val legs: List<Leg>,
+    /** Whole-route encoded polyline, when requested. */
+    val polyline: String? = null,
 )
 
 interface RoutesClient {
@@ -53,7 +55,9 @@ object RoutesJson {
     /** Request only what we use: the field mask decides the billing tier. */
     const val FIELD_MASK =
         "routes.optimizedIntermediateWaypointIndex,routes.duration,routes.distanceMeters," +
-            "routes.legs.duration,routes.legs.distanceMeters"
+            "routes.legs.duration,routes.legs.distanceMeters," +
+            // Road geometry for the in-app map. Same request, so no extra billable call.
+            "routes.polyline.encodedPolyline,routes.legs.polyline.encodedPolyline"
 
     const val MAX_INTERMEDIATES = 25
 
@@ -104,7 +108,11 @@ object RoutesJson {
 
         val legs = route["legs"]?.jsonArray?.map { leg ->
             val o = leg.jsonObject
-            Leg(o.long("distanceMeters"), parseDuration(o["duration"]?.jsonPrimitive?.contentOrNull))
+            Leg(
+                o.long("distanceMeters"),
+                parseDuration(o["duration"]?.jsonPrimitive?.contentOrNull),
+                o.polyline(),
+            )
         }.orEmpty()
 
         val raw = route["optimizedIntermediateWaypointIndex"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
@@ -113,6 +121,7 @@ object RoutesJson {
 
         return ComputeRouteResult(
             optimizedIndex = order,
+            polyline = route.polyline(),
             distanceMeters = route.long("distanceMeters"),
             durationSeconds = parseDuration(route["duration"]?.jsonPrimitive?.contentOrNull),
             legs = legs,
@@ -132,6 +141,9 @@ object RoutesJson {
         if (value.isNullOrBlank()) return 0
         return value.removeSuffix("s").toDoubleOrNull()?.toLong() ?: 0
     }
+
+    private fun JsonObject.polyline(): String? =
+        (this["polyline"] as? JsonObject)?.get("encodedPolyline")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
 
     private fun JsonObject.long(key: String): Long =
         (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() } ?: 0

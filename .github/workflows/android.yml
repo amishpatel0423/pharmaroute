@@ -29,6 +29,12 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      - name: Write Maps key
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        if: env.MAPS_API_KEY != ''
+        run: echo "MAPS_API_KEY=$MAPS_API_KEY" >> local.properties
+
       - name: Unit tests
         run: ./gradlew --no-daemon :route:test testDebugUnitTest
 

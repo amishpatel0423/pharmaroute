@@ -23,6 +23,21 @@ class RoutesJsonTest {
         assertEquals(Leg(2100, 300), r.legs[0])
     }
 
+    @Test fun parsesLegAndRoutePolylines() {
+        val r = RoutesJson.parseResponse(TestData.fixture("routes_with_polylines.json"), intermediateCount = 2)
+        assertEquals("_p~iF~ps|U_ulLnnqC_mqNvxq`@", r.polyline)
+        assertEquals(listOf("_p~iF~ps|U_ulLnnqC", "_mqNvxq`@", null), r.legs.map { it.polyline })
+        // Responses without polylines (older field mask) still parse.
+        val plain = RoutesJson.parseResponse(TestData.fixture("routes_optimized.json"), intermediateCount = 3)
+        assertEquals(null, plain.polyline)
+        assertTrue(plain.legs.all { it.polyline == null })
+    }
+
+    @Test fun fieldMaskAsksForRouteGeometry() {
+        assertTrue("routes.legs.polyline.encodedPolyline" in RoutesJson.FIELD_MASK.split(","))
+        assertTrue("routes.polyline.encodedPolyline" in RoutesJson.FIELD_MASK.split(","))
+    }
+
     @Test fun missingOptimizedIndexMeansIdentity() {
         val r = RoutesJson.parseResponse(TestData.fixture("routes_no_intermediates.json"), intermediateCount = 0)
         assertEquals(emptyList<Int>(), r.optimizedIndex)

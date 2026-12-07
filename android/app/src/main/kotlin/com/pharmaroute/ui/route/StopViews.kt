@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -73,6 +74,8 @@ import com.pharmaroute.ui.components.AccentPill
 import com.pharmaroute.ui.components.ConfirmDialog
 import com.pharmaroute.ui.components.GroupCard
 import com.pharmaroute.ui.components.GroupRow
+import com.pharmaroute.ui.components.LocalInSheet
+import com.pharmaroute.ui.components.groupFill
 import com.pharmaroute.ui.components.IconBadge
 import com.pharmaroute.ui.components.LinkButton
 import com.pharmaroute.ui.components.PRCard
@@ -152,7 +155,7 @@ fun StopBadge(stop: Stop, size: Dp = 32.dp) {
 @Composable
 fun NextUpCard(stop: Stop, actions: StopActions, onOpen: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    PRCard(onClick = onOpen, onClickLabel = "Stop details") {
+    PRCard(onClick = onOpen, onClickLabel = "Stop details", color = groupFill()) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
             StopBadge(stop, size = 44.dp)
             Column(Modifier.weight(1f)) {
@@ -181,7 +184,7 @@ private fun RoundAction(icon: ImageVector, label: String, enabled: Boolean, onCl
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(56.dp).clip(CircleShape).background(if (enabled) Accent.Sky.tint else PRColors.Background),
+        modifier = Modifier.size(56.dp).clip(CircleShape).background(if (enabled) Accent.Sky.tint else if (LocalInSheet.current) PRColors.Surface else PRColors.Background),
     ) {
         Icon(icon, contentDescription = label, tint = if (enabled) PRColors.SkyInk else PRColors.TextSecondary)
     }
@@ -214,6 +217,7 @@ fun StopRow(
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
     dragHandle: @Composable () -> Unit,
+    highlighted: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val swipe = rememberSwipeToDismissBoxState()
@@ -231,7 +235,7 @@ fun StopRow(
             scope.launch { swipe.snapTo(SwipeToDismissBoxValue.Settled) }
         },
     ) {
-        Column(Modifier.background(PRColors.Surface).combinedClickable(onClick = onOpen, onLongClick = { haptics.tick(); onLongPress() })) {
+        Column(Modifier.background(groupFill()).background(if (highlighted) Accent.Sky.tint else Color.Transparent).combinedClickable(onClick = onOpen, onLongClick = { haptics.tick(); onLongPress() })) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Spacing.l, end = 4.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

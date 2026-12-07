@@ -19,7 +19,7 @@ class RoutesApiSolver(
         if (stops.isEmpty()) {
             if (fixedEnd == null) return SegmentResult(emptyList(), emptyList(), null)
             val r = client.computeRoute(origin, fixedEnd, emptyList(), optimize = false)
-            return SegmentResult(emptyList(), emptyList(), Leg(r.distanceMeters, r.durationSeconds))
+            return SegmentResult(emptyList(), emptyList(), Leg(r.distanceMeters, r.durationSeconds, r.legs.firstOrNull()?.polyline ?: r.polyline))
         }
 
         val destStop: RouteStop? = if (fixedEnd == null) stops.maxBy { Geo.haversineMeters(origin, it.location!!) } else null
@@ -51,7 +51,7 @@ class RoutesApiSolver(
             } else {
                 if (chunk.isEmpty() && destStop == null && fixedEnd != null) {
                     val r = client.computeRoute(cur, destination, emptyList(), optimize = false)
-                    return SegmentResult(order, legs, Leg(r.distanceMeters, r.durationSeconds))
+                    return SegmentResult(order, legs, Leg(r.distanceMeters, r.durationSeconds, r.legs.firstOrNull()?.polyline ?: r.polyline))
                 }
                 val r = client.computeRoute(cur, destination, chunk.map { it.location!! }, optimize = true)
                 val ordered = r.optimizedIndex.map { chunk[it] }

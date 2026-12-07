@@ -1,6 +1,7 @@
 package com.pharmaroute.data
 
 import androidx.room.withTransaction
+import com.pharmaroute.map.RouteGeometryLogic
 import com.pharmaroute.route.LatLng
 import com.pharmaroute.route.Pin
 import com.pharmaroute.route.PinRules
@@ -48,6 +49,7 @@ class StopRepository(
     val events: Flow<List<StopEvent>> = dao.observeEvents()
     val meta: Flow<RouteMeta> = dao.observeMeta().map { it ?: RouteMeta() }
     val outboxCount: Flow<Int> = dao.observeOutboxCount()
+    val geometry: Flow<List<RouteGeometry>> = dao.observeGeometry()
 
     suspend fun stop(id: String) = dao.stop(id)
     suspend fun allStops() = dao.stops()
@@ -172,8 +174,13 @@ class StopRepository(
     }
 
     /** Applies an optimized plan to the pending stops. Completed stops keep their numbers. */
-    suspend fun applyPlan(plan: RoutePlan) = db.withTransaction {
+    suspend fun applyPlan(plan: RoutePlan, origin: LatLng) = db.withTransaction {
         val all = dao.stops().associateBy { it.id }
+        val now = System.currentTimeMillis()
+        // Keep the road geometry with the plan so the map can draw it offline and on reopen.
+        val locations = all.values.filter { it.hasLocation }.associate { it.id to LatLng(it.lat!!, it.lng!!) }
+        dao.clearGeometry()
+        dao.insertGeometry(RouteGeometryLogic.rowsFromPlan(plan, origin, locations, routeId = now))
         val base = all.values.count { it.status != StopStatus.PENDING }
         val updated = plan.stops.mapIndexedNotNull { i, p ->
             all[p.id]?.takeIf { it.status == StopStatus.PENDING }?.copy(
@@ -185,7 +192,7 @@ class StopRepository(
         dao.upsertAll(updated)
         updateMeta {
             it.copy(
-                lastOptimizedAt = System.currentTimeMillis(),
+                lastOptimizedAt = now,
                 offline = plan.offline,
                 offlineReason = plan.fallbackReason,
                 manuallyOrdered = false,
@@ -218,6 +225,7 @@ class StopRepository(
             dao.clearStops()
             dao.clearEvents()
             dao.clearOutbox()
+            dao.clearGeometry()
             dao.upsertMeta(RouteMeta())
         }
         signatureDir.deleteRecursively()

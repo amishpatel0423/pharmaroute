@@ -98,3 +98,21 @@ data class RouteMeta(
     val lastSyncAt: Long? = null,
     val lastSyncError: String? = null,
 )
+
+/**
+ * Road geometry of the last optimized route, one row per drive. Saved with the plan so the map
+ * draws instantly on reopen and offline. [routeId] is the optimization time; [segmentIndex] 0 is
+ * the drive from the start point to the first stop. [toStopId] is null for the return leg to the
+ * pharmacy. [polyline] is null when the plan was a straight-line estimate.
+ */
+@Entity(tableName = "route_geometry", primaryKeys = ["routeId", "segmentIndex"])
+data class RouteGeometry(
+    val routeId: Long,
+    val segmentIndex: Int,
+    val toStopId: String?,
+    val polyline: String?,
+    val distanceMeters: Long?,
+    val durationSec: Long?,
+    val fromLat: Double?,
+    val fromLng: Double?,
+)

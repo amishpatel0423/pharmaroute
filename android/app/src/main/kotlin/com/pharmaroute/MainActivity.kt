@@ -58,6 +58,9 @@ import com.pharmaroute.ui.components.PRSnackbar
 import com.pharmaroute.ui.components.tick
 import com.pharmaroute.ui.edit.EditStopScreen
 import com.pharmaroute.ui.edit.EditStopViewModel
+import com.pharmaroute.platform.AddressGeocoder
+import com.pharmaroute.route.LatLng
+import android.net.Uri
 import com.pharmaroute.ui.route.CompletedScreen
 import com.pharmaroute.ui.route.RouteScreen
 import com.pharmaroute.ui.route.RouteViewModel
@@ -109,9 +112,13 @@ private object Routes {
     const val COMPLETED = "completed"
     const val SUMMARY = "summary"
     const val SETTINGS = "settings"
-    const val EDIT = "edit?id={id}"
+    const val EDIT = "edit?id={id}&address={address}&lat={lat}&lng={lng}"
     const val BULK = "bulk"
     fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
+
+    /** Add stop prefilled with a confirmed address (long-press on the map). */
+    fun addAt(c: AddressGeocoder.Candidate) =
+        "edit?address=${Uri.encode(c.address)}&lat=${c.location.lat}&lng=${c.location.lng}"
 }
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -173,6 +180,7 @@ private fun AppRoot() {
                     vm = routeVm,
                     signatureDir = container.signatureDir,
                     onAddStop = { nav.navigate(Routes.edit(null)) },
+                    onAddStopAt = { nav.navigate(Routes.addAt(it)) },
                     onBulkAdd = { nav.navigate(Routes.BULK) },
                     onEditStop = { nav.navigate(Routes.edit(it)) },
                 )
@@ -188,10 +196,18 @@ private fun AppRoot() {
             }
             composable(
                 Routes.EDIT,
-                arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                arguments = listOf("id", "address", "lat", "lng").map { name ->
+                    navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
+                },
             ) { entry ->
-                val id = entry.arguments?.getString("id")
-                val vm = viewModel(key = "edit-$id") { EditStopViewModel(container, id) }
+                val args = entry.arguments
+                val id = args?.getString("id")
+                val prefill = args?.getString("address")?.let { address ->
+                    val lat = args.getString("lat")?.toDoubleOrNull()
+                    val lng = args.getString("lng")?.toDoubleOrNull()
+                    if (lat != null && lng != null) AddressGeocoder.Candidate(address, LatLng(lat, lng)) else null
+                }
+                val vm = viewModel(key = "edit-$id-${prefill?.address}") { EditStopViewModel(container, id, prefill) }
                 EditStopScreen(vm, onDone = { nav.popBackStack() })
             }
             composable(Routes.BULK) {

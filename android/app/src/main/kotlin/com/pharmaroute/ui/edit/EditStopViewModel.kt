@@ -41,8 +41,15 @@ data class EditState(
     val canSave: Boolean get() = address.isNotBlank() && (confirmed != null || !geocoderAvailable)
 }
 
-class EditStopViewModel(private val container: AppContainer, private val stopId: String?) : ViewModel() {
-    private val _state = MutableStateFlow(EditState(geocoderAvailable = container.geocoder.available))
+class EditStopViewModel(
+    private val container: AppContainer,
+    private val stopId: String?,
+    /** A confirmed address to start from (long-press on the map). */
+    prefill: AddressGeocoder.Candidate? = null,
+) : ViewModel() {
+    private val _state = MutableStateFlow(
+        EditState(geocoderAvailable = container.geocoder.available, address = prefill?.address.orEmpty(), confirmed = prefill),
+    )
     val state: StateFlow<EditState> = _state.asStateFlow()
     private var original: Stop? = null
 

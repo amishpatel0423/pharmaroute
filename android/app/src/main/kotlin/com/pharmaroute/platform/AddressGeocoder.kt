@@ -34,6 +34,29 @@ class AddressGeocoder(private val context: Context) {
         }.distinctBy { it.address }
     }
 
+    /** Address at [point], for "Add stop here" on the map. Null when the phone has no geocoder or nothing is found. */
+    suspend fun reverse(point: LatLng): Candidate? {
+        if (!available) return null
+        val geocoder = Geocoder(context, Locale.CANADA)
+        val found: List<Address> = withTimeoutOrNull(15_000) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                suspendCancellableCoroutine { cont ->
+                    geocoder.getFromLocation(point.lat, point.lng, 1, object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: MutableList<Address>) { if (cont.isActive) cont.resume(addresses.toList()) }
+                        override fun onError(errorMessage: String?) { if (cont.isActive) cont.resume(emptyList()) }
+                    })
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    runCatching { geocoder.getFromLocation(point.lat, point.lng, 1) }.getOrNull().orEmpty()
+                }
+            }
+        }.orEmpty()
+        // Keep the spot the driver pressed, not the geocoder's centre of the address.
+        return found.firstOrNull()?.let { Candidate(format(it), point) }
+    }
+
     private suspend fun lookupIn(geocoder: Geocoder, query: String, max: Int, bias: LatLng?): List<Address> {
         val box = bias?.let { doubleArrayOf(it.lat - 0.75, it.lng - 1.1, it.lat + 0.75, it.lng + 1.1) }
         return withTimeoutOrNull(15_000) {

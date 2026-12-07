@@ -76,4 +76,16 @@ interface StopDao {
 
     @Upsert
     suspend fun upsertMeta(meta: RouteMeta)
+
+    @Query("SELECT * FROM route_geometry ORDER BY segmentIndex")
+    fun observeGeometry(): Flow<List<RouteGeometry>>
+
+    @Query("SELECT * FROM route_geometry ORDER BY segmentIndex")
+    suspend fun geometry(): List<RouteGeometry>
+
+    @Insert
+    suspend fun insertGeometry(rows: List<RouteGeometry>)
+
+    @Query("DELETE FROM route_geometry")
+    suspend fun clearGeometry()
 }

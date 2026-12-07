@@ -11,6 +11,8 @@ import com.pharmaroute.data.StartMode
 import com.pharmaroute.data.Stop
 import com.pharmaroute.data.StopStatus
 import com.pharmaroute.platform.MapsLauncher
+import com.pharmaroute.map.RouteGeometryLogic
+import com.pharmaroute.platform.AddressGeocoder
 import com.pharmaroute.route.Geo
 import com.pharmaroute.route.OptimizeRequest
 import com.pharmaroute.route.Pin
@@ -34,6 +36,11 @@ sealed interface UiAction {
 }
 
 data class UiMessage(val text: String, val actionLabel: String? = null, val action: UiAction? = null)
+
+/** One-off events for the map: fit the camera and show a toast pill after Optimize. */
+sealed interface MapEvent {
+    data class Optimized(val toast: String, val firstTime: Boolean) : MapEvent
+}
 
 data class RouteUiState(
     val pending: List<Stop> = emptyList(),
@@ -66,6 +73,23 @@ class RouteViewModel(private val container: AppContainer, private val appContext
     private val local = MutableStateFlow(LocalState())
     private val messages = Channel<UiMessage>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
+    private val mapMessages = Channel<MapEvent>(Channel.BUFFERED)
+    val mapEvents = mapMessages.receiveAsFlow()
+
+    /** What the route map draws. The line is "changed" after an undo, reorder, add or delete. */
+    val mapModel: StateFlow<MapModel> = combine(repo.stops, repo.geometry, repo.meta, container.settings.settings) { stops, geometry, meta, settings ->
+        val pending = stops.filter { it.status == StopStatus.PENDING }
+            .sortedWith(compareBy<Stop, Int?>(nullsLast()) { it.sequence }.thenBy { it.createdAt })
+        val changed = RouteGeometryLogic.routeChanged(geometry, stops) ||
+            (meta.dirty && pending.isNotEmpty() && meta.lastOptimizedAt != null)
+        MapModel(
+            stops = stops,
+            nextId = pending.firstOrNull { it.hasLocation }?.id,
+            geometry = geometry,
+            routeChanged = changed && geometry.isNotEmpty(),
+            pharmacy = settings.pharmacy,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapModel(emptyList(), null, emptyList(), false, null))
 
     val state: StateFlow<RouteUiState> = combine(
         repo.stops, repo.meta, container.settings.settings, repo.outboxCount, local,
@@ -116,23 +140,33 @@ class RouteViewModel(private val container: AppContainer, private val appContext
                     pharmacy = s.pharmacy,
                     returnToPharmacy = s.returnToPharmacy && s.pharmacy != null,
                 )
+                val firstTime = repo.meta().lastOptimizedAt == null
+                val located = pending.filter { it.hasLocation }.associate { it.id to LatLng(it.lat!!, it.lng!!) }
+                val oldOrder = pending.sortedWith(compareBy<Stop, Int?>(nullsLast()) { it.sequence }.thenBy { it.createdAt }).mapNotNull { located[it.id] }
                 val plan = container.optimizer.optimize(request, container.onlineSolver())
-                repo.applyPlan(plan)
+                repo.applyPlan(plan, origin)
                 val unlocated = pending.count { !it.hasLocation }
                 val summary = "${Format.duration(plan.totalDurationSeconds)} · ${Format.distance(plan.totalDistanceMeters)}"
-                say(
-                    buildString {
-                        append(if (plan.offline) "Optimized offline (straight-line estimate): $summary" else "Route optimized: $summary")
-                        if (plan.offline && plan.fallbackReason != null && plan.fallbackReason != "No API key") append(". ${plan.fallbackReason}")
-                        if (unlocated > 0) append(". $unlocated stop(s) without a map location were put at the end.")
-                        // A stale or wrong GPS fix makes the first leg absurd: say so.
-                        val nearestKm = pending.filter { it.hasLocation }
-                            .minOfOrNull { Geo.haversineMeters(origin, LatLng(it.lat!!, it.lng!!)) }?.div(1000)
-                        if (nearestKm != null && nearestKm > FAR_START_KM) {
-                            append(". Your start point is ${nearestKm.toInt()} km from the nearest stop: check GPS, or start from the pharmacy (Settings).")
-                        }
-                    },
-                )
+                // Old and new order estimated the same way (straight line), so the saving is like for like.
+                val saved = RouteGeometryLogic.minutesSaved(estimateSeconds(origin, oldOrder), estimateSeconds(origin, plan.orderedIds.mapNotNull { located[it] }))
+                val toast = buildString {
+                    append(if (plan.offline) "Optimized offline" else "Route optimized")
+                    append(" · ")
+                    append(if (saved != null && !firstTime) "saved $saved min" else Format.duration(plan.totalDurationSeconds))
+                }
+                mapMessages.trySend(MapEvent.Optimized(toast, firstTime))
+                val notes = buildList {
+                    if (plan.offline && plan.fallbackReason != null && plan.fallbackReason != "No API key") add(plan.fallbackReason)
+                    if (unlocated > 0) add("$unlocated stop(s) without a map location were put at the end.")
+                    // A stale or wrong GPS fix makes the first leg absurd: say so.
+                    val nearestKm = located.values.minOfOrNull { Geo.haversineMeters(origin, it) }?.div(1000)
+                    if (nearestKm != null && nearestKm > FAR_START_KM) {
+                        add("Your start point is ${nearestKm.toInt()} km from the nearest stop: check GPS, or start from the pharmacy (Settings).")
+                    }
+                }
+                if (notes.isNotEmpty()) {
+                    say((if (plan.offline) "Optimized offline (straight-line estimate): $summary. " else "Route optimized: $summary. ") + notes.joinToString(" "))
+                }
             } finally {
                 local.update { it.copy(optimizing = false) }
             }
@@ -245,6 +279,13 @@ class RouteViewModel(private val container: AppContainer, private val appContext
         }
     }
 
+    /** Address at a long-pressed map point, for "Add stop here". */
+    suspend fun addressAt(point: LatLng): AddressGeocoder.Candidate? = container.geocoder.reverse(point)
+
+    fun hasLocationPermission(): Boolean = container.location.hasPermission()
+
+    suspend fun myLocation(): LatLng? = container.location.current()
+
     fun dismissArrival() {
         local.update { it.copy(arrivalId = null) }
     }
@@ -269,4 +310,10 @@ class RouteViewModel(private val container: AppContainer, private val appContext
             }
         }
     }
+}
+
+/** Straight-line drive time through [points] from [origin]. */
+private fun estimateSeconds(origin: LatLng, points: List<LatLng>): Long {
+    var prev = origin
+    return points.sumOf { p -> Geo.estimateLeg(prev, p).durationSeconds.also { prev = p } }
 }

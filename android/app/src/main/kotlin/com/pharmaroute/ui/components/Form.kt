@@ -171,3 +171,7 @@ fun PRSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) 
         }
     }
 }
+
+/** Fill for cards and grouped rows: Surface on screens, Background inside a Surface sheet. */
+@Composable
+fun groupFill(): androidx.compose.ui.graphics.Color = if (LocalInSheet.current) PRColors.Background else PRColors.Surface
