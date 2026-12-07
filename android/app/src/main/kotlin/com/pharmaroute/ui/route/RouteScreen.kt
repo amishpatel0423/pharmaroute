@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.animateTo
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -180,7 +179,7 @@ fun RouteScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val hasMapKey = remember { mapsKeyConfigured(context) }
-    val dark = isSystemInDarkTheme()
+    val dark = PRColors.palette.isDark
 
     // "Arrived at #3?" when the driver comes back from Google Maps.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }

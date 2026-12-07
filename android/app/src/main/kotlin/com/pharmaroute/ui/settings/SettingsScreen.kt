@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -52,6 +53,7 @@ import com.pharmaroute.AppContainer
 import com.pharmaroute.BuildConfig
 import com.pharmaroute.data.AppSettings
 import com.pharmaroute.data.StartMode
+import com.pharmaroute.data.ThemeMode
 import com.pharmaroute.platform.AndroidKeyHeaders
 import com.pharmaroute.platform.OkHttpPost
 import com.pharmaroute.route.GoogleRoutesClient
@@ -190,6 +192,24 @@ fun SettingsScreen(vm: SettingsViewModel) {
                 .padding(horizontal = Spacing.screen).padding(bottom = Spacing.xxl),
         ) {
             AccountSection()
+
+            SectionHeader("Appearance", Modifier.padding(start = 0.dp))
+            GroupCard {
+                GroupRow("Theme", subtitle = "System follows your phone's setting", leading = { IconBadge(Icons.Rounded.DarkMode, Accent.Grape) })
+                Segmented(
+                    options = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK),
+                    selected = s.themeMode,
+                    label = {
+                        when (it) {
+                            ThemeMode.SYSTEM -> "System"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        }
+                    },
+                    onSelect = { mode -> haptics.tick(); vm.update { it.copy(themeMode = mode) } },
+                    modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.m),
+                )
+            }
 
             SectionHeader("Route", Modifier.padding(start = 0.dp))
             GroupCard {

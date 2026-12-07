@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class StartMode { CURRENT_LOCATION, PHARMACY }
 
+/** App appearance. SYSTEM follows the phone's dark mode setting. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 data class AppSettings(
     val mapsApiKey: String = "",
     val startMode: StartMode = StartMode.CURRENT_LOCATION,
@@ -25,6 +28,7 @@ data class AppSettings(
     val botUrl: String = "",
     val botToken: String = "",
     val offerWaze: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 ) {
     val pharmacy: LatLng? get() = if (pharmacyLat != null && pharmacyLng != null) LatLng(pharmacyLat, pharmacyLng) else null
     val botConfigured: Boolean get() = botUrl.isNotBlank() && botToken.isNotBlank()
@@ -59,6 +63,7 @@ class SettingsStore(context: Context) {
             putBoolean("trafficAware", next.trafficAware)
             putString("botUrl", next.botUrl.trim().trimEnd('/'))
             putBoolean("offerWaze", next.offerWaze)
+            putString("themeMode", next.themeMode.name)
         }
         _settings.value = load()
     }
@@ -76,6 +81,7 @@ class SettingsStore(context: Context) {
         botUrl = plain.getString("botUrl", "").orEmpty(),
         botToken = secure.getString(KEY_BOT_TOKEN, "").orEmpty(),
         offerWaze = plain.getBoolean("offerWaze", false),
+        themeMode = runCatching { ThemeMode.valueOf(plain.getString("themeMode", null)!!) }.getOrDefault(ThemeMode.SYSTEM),
     )
 
     private companion object {
