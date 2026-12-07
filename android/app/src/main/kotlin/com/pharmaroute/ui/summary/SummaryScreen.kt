@@ -1,5 +1,10 @@
 package com.pharmaroute.ui.summary
 
+import com.pharmaroute.data.HistoryArchive
+import com.pharmaroute.data.StopStatus
+import com.pharmaroute.ui.components.SectionHeader
+import kotlinx.coroutines.flow.map
+import androidx.compose.ui.unit.dp
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +62,10 @@ class SummaryViewModel(private val container: AppContainer) : ViewModel() {
     val summary = combine(container.repo.stops, container.repo.events) { stops, events -> DaySummaryCalc.compute(stops, events) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Past days from the delivery history, newest first. */
+    val days = container.repo.history.map { HistoryArchive.days(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun exportCsv(context: Context) {
         viewModelScope.launch {
             val csv = DaySummaryCalc.csv(container.repo.allStops())
@@ -83,6 +92,8 @@ class SummaryViewModel(private val container: AppContainer) : ViewModel() {
 @Composable
 fun SummaryScreen(vm: SummaryViewModel) {
     val summary by vm.summary.collectAsStateWithLifecycle()
+    val days by vm.days.collectAsStateWithLifecycle()
+    var openDay by remember { mutableStateOf<java.time.LocalDate?>(null) }
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
 
@@ -117,13 +128,42 @@ fun SummaryScreen(vm: SummaryViewModel) {
                 modifier = Modifier.padding(horizontal = Spacing.l),
             )
             LinkButton("Clear day", onClick = { confirmClear = true }, color = PRColors.CoralInk, modifier = Modifier.align(Alignment.CenterHorizontally))
+
+            if (days.isNotEmpty()) {
+                SectionHeader("Past days", Modifier.padding(start = 0.dp))
+                GroupCard {
+                    days.forEachIndexed { i, day ->
+                        if (i > 0) RowDivider()
+                        val open = openDay == day.date
+                        GroupRow(
+                            Format.day(day.date),
+                            subtitle = buildString {
+                                append("${day.delivered} delivered")
+                                if (day.failed > 0) append(" · ${day.failed} failed")
+                                if (day.distanceMeters > 0) append(" · ${Format.distance(day.distanceMeters)}")
+                                if (day.codCollectedCents > 0) append(" · ${Format.money(day.codCollectedCents)}")
+                            },
+                            onClick = { openDay = if (open) null else day.date },
+                            trailing = { Value(if (open) "Hide" else "Show", PRColors.SkyInk) },
+                        )
+                        if (open) day.records.forEach { r ->
+                            RowDivider(Spacing.xl)
+                            GroupRow(
+                                r.label?.let { "$it · ${r.address}" } ?: r.address,
+                                subtitle = Format.time(r.completedAt) + if (r.status == StopStatus.FAILED) " · Failed${r.failReason?.let { ": $it" }.orEmpty()}" else " · Delivered",
+                                modifier = Modifier.padding(start = Spacing.m),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
     if (confirmClear) {
         ConfirmDialog(
             title = "Clear the whole day?",
-            message = "All stops, signatures and events on this phone will be deleted. Export the CSV first if you need it.",
+            message = "Today's route, signatures and events will be deleted. Delivered and failed stops are kept under Past days. Export the CSV first if you need the full detail.",
             confirmLabel = "Clear day",
             onConfirm = { confirmClear = false; vm.clearDay() },
             onDismiss = { confirmClear = false },

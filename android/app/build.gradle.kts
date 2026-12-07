@@ -20,6 +20,15 @@ fun signingValue(env: String, prop: String): String? =
 
 val releaseStoreFile = signingValue("KEYSTORE_FILE", "storeFile")
 
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun localProp(name: String): String? = localProps.getProperty(name)?.trim()?.takeIf { it.isNotBlank() }
+
+/** The PharmaRoute project's OAuth Web client ID. Set once the Google Cloud project exists. */
+val DEFAULT_WEB_CLIENT_ID = ""
+
 android {
     namespace = "com.pharmaroute"
     // Current Compose/AndroidX releases require compiling against API 37.1.
@@ -35,6 +44,9 @@ android {
         targetSdk = 36
         versionCode = 4
         versionName = "1.2.1"
+        // Google sign-in: the OAuth *Web* client ID (not a secret; it identifies the app to Google).
+        // Override with GOOGLE_WEB_CLIENT_ID in local.properties. Blank disables sign-in and Drive backup.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${localProp("GOOGLE_WEB_CLIENT_ID") ?: DEFAULT_WEB_CLIENT_ID}\"")
     }
 
     signingConfigs {
@@ -114,6 +126,10 @@ dependencies {
     implementation(libs.maps.compose)
     implementation(libs.play.services.maps)
     implementation(libs.maps.utils)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.play.services.auth)
 
     testImplementation(libs.junit)
 }

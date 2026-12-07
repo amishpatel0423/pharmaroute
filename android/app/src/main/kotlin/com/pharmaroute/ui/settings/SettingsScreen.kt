@@ -173,7 +173,9 @@ fun SettingsScreen(vm: SettingsViewModel) {
             Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screen).padding(bottom = Spacing.xxl),
         ) {
-            SectionHeader("Route", Modifier.padding(start = 0.dp, top = 0.dp))
+            AccountSection()
+
+            SectionHeader("Route", Modifier.padding(start = 0.dp))
             GroupCard {
                 GroupRow("Start point", leading = { IconBadge(Icons.Rounded.MyLocation, Accent.Sky) })
                 Segmented(

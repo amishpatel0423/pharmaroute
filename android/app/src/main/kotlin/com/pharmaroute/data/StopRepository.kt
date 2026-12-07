@@ -220,8 +220,18 @@ class StopRepository(
         updateMeta { it.copy(lastSyncAt = if (error == null) System.currentTimeMillis() else it.lastSyncAt, lastSyncError = error) }
 
     /** Wipes stops, events, queued Discord events and signatures. Settings are kept. */
+    /** Past days, newest first. */
+    val history: Flow<List<DeliveryRecord>> = dao.observeHistory()
+
+    suspend fun historyList(): List<DeliveryRecord> = dao.history()
+
+    /** Adds records from a backup; ones already here are left alone. */
+    suspend fun addHistory(rows: List<DeliveryRecord>) = dao.insertHistory(rows)
+
+    /** Wipes the day, keeping delivered and failed stops in the history first. */
     suspend fun clearDay() {
         db.withTransaction {
+            dao.insertHistory(HistoryArchive.records(dao.stops()))
             dao.clearStops()
             dao.clearEvents()
             dao.clearOutbox()

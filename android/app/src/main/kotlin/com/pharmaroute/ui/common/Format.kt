@@ -25,4 +25,13 @@ object Format {
     }
 
     fun time(millis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
+
+    /** "Yesterday", or e.g. "Thu, Dec 3" (with the year when it isn't this year). */
+    fun day(date: java.time.LocalDate, today: java.time.LocalDate = java.time.LocalDate.now()): String = when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> date.format(
+            java.time.format.DateTimeFormatter.ofPattern(if (date.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy", Locale.getDefault()),
+        )
+    }
 }

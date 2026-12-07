@@ -2,6 +2,7 @@ package com.pharmaroute.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -85,6 +86,18 @@ interface StopDao {
 
     @Insert
     suspend fun insertGeometry(rows: List<RouteGeometry>)
+
+    // --- Delivery history ---
+
+    @Query("SELECT * FROM delivery_history ORDER BY completedAt DESC")
+    fun observeHistory(): Flow<List<DeliveryRecord>>
+
+    @Query("SELECT * FROM delivery_history ORDER BY completedAt DESC")
+    suspend fun history(): List<DeliveryRecord>
+
+    /** Ignore: a record that already exists (same stop) is kept as is, so restoring twice is safe. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHistory(rows: List<DeliveryRecord>)
 
     @Query("DELETE FROM route_geometry")
     suspend fun clearGeometry()

@@ -116,3 +116,23 @@ data class RouteGeometry(
     val fromLat: Double?,
     val fromLng: Double?,
 )
+
+/**
+ * One finished stop from a past day. "Clear day" moves delivered and failed stops here, so the
+ * driver keeps their history (and it can be backed up to Google Drive). Signatures are not kept.
+ */
+@Entity(tableName = "delivery_history", indices = [Index("day")])
+data class DeliveryRecord(
+    /** The stop's id: unique, so restoring a backup twice never duplicates a record. */
+    @PrimaryKey val id: String,
+    /** Local date the stop was completed, yyyy-MM-dd. */
+    val day: String,
+    val address: String,
+    val label: String? = null,
+    val status: StopStatus,
+    val failReason: String? = null,
+    val completedAt: Long,
+    val codAmountCents: Long? = null,
+    val distanceMeters: Long? = null,
+    val source: String = Sources.APP,
+)
