@@ -42,8 +42,8 @@ android {
         applicationId = "com.pharmaroute"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.5.0"
+        versionCode = 8
+        versionName = "1.5.1"
         // Google sign-in: the OAuth *Web* client ID (not a secret; it identifies the app to Google).
         // Override with GOOGLE_WEB_CLIENT_ID in local.properties. Blank disables sign-in and Drive backup.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${localProp("GOOGLE_WEB_CLIENT_ID") ?: DEFAULT_WEB_CLIENT_ID}\"")
